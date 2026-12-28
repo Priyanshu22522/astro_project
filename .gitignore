@@ -1,4 +1,5 @@
 .neon
+.netlify
 .env
 .env.*
 !.env.example
