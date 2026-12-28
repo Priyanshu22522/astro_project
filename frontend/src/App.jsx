@@ -1,0 +1,99 @@
+import { lazy, Suspense } from 'react';
+import { Link, Route, Routes } from 'react-router';
+import PublicLayout from './layouts/PublicLayout';
+import AccountLayout from './layouts/AccountLayout';
+import ProtectedRoute from './components/shared/ProtectedRoute';
+import { EmptyState, Spinner } from './components/ui/Primitives';
+
+import HomePage from './pages/public/HomePage';
+import LoginPage from './pages/public/LoginPage';
+import RegisterPage from './pages/public/RegisterPage';
+import ShopPage from './pages/public/ShopPage';
+import ProductDetailPage from './pages/public/ProductDetailPage';
+import PlansPage from './pages/public/PlansPage';
+
+import DashboardPage from './pages/account/DashboardPage';
+import ProfilePage from './pages/account/ProfilePage';
+import KundliPage from './pages/account/KundliPage';
+import ChatPage from './pages/account/ChatPage';
+import ReferralsPage from './pages/account/ReferralsPage';
+import {
+  BookingsPage,
+  CheckoutPage,
+  OrdersPage,
+  WishlistPage,
+} from './pages/account/PlaceholderPages';
+
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+
+export default function App() {
+  return (
+    <Routes>
+      {/* Public & Account routes share PublicLayout chrome */}
+      <Route element={<PublicLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="shop" element={<ShopPage />} />
+        <Route path="shop/:slug" element={<ProductDetailPage />} />
+        <Route path="plans" element={<PlansPage />} />
+        <Route path="cart" element={<CheckoutPage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="wishlist" element={<WishlistPage />} />
+
+        {/* Customer-protected routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="account" element={<AccountLayout />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="kundli" element={<KundliPage />} />
+            <Route path="chat" element={<ChatPage />} />
+            <Route path="orders" element={<OrdersPage />} />
+            <Route path="bookings" element={<BookingsPage />} />
+            <Route path="subscriptions" element={<BookingsPage />} />
+            <Route path="referrals" element={<ReferralsPage />} />
+          </Route>
+        </Route>
+
+        <Route
+          path="*"
+          element={
+            <div className="max-w-xl mx-auto px-6 py-24">
+              <EmptyState
+                title="Page not found"
+                description="This constellation isn’t on our map yet."
+                action={
+                  <Link to="/" className="btn-gold px-6 py-3 inline-block">
+                    Return home
+                  </Link>
+                }
+              />
+            </div>
+          }
+        />
+      </Route>
+
+      {/* Lazy-loaded Admin routes */}
+      <Route element={<ProtectedRoute roles={['admin', 'staff']} />}>
+        <Route
+          path="/admin"
+          element={
+            <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#111318]"><Spinner label="Loading admin console…" /></div>}>
+              <AdminLayout />
+            </Suspense>
+          }
+        >
+          <Route
+            index
+            element={
+              <Suspense fallback={<Spinner label="Loading users…" />}>
+                <AdminUsersPage />
+              </Suspense>
+            }
+          />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
