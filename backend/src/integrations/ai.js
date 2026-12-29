@@ -49,27 +49,38 @@ async function callGemini({ kundli, history, message }) {
   const timer = setTimeout(() => controller.abort(), 30_000);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.GEMINI_API_KEY,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildSystemPrompt(kundli) }],
+    let res;
+    let errBody;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': env.GEMINI_API_KEY,
         },
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 600,
-        },
-      }),
-      signal: controller.signal,
-    });
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: buildSystemPrompt(kundli) }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 600,
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      if (res.ok) break;
+      errBody = await res.json().catch(() => null);
+      if (attempt === 0 && (res.status === 429 || res.status === 503 || res.status === 500)) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        continue;
+      }
+      break;
+    }
 
     if (!res.ok) {
-      const errBody = await res.json().catch(() => null);
       const errMsg = errBody?.error?.message || `Gemini API returned HTTP ${res.status}`;
       const err = new Error(`AI assistant failed: ${errMsg}`);
       err.status = 502;

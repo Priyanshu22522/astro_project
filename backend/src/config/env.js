@@ -20,7 +20,7 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   CORS_ORIGINS: z
     .string()
-    .default('https://astro-y6r4.netlify.app,http://localhost:3000,http://localhost:5173'),
+    .default('https://astro-y6r4.netlify.app,https://nakshatra-aura.netlify.app,http://localhost:3000,http://localhost:5173'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_URL_UNPOOLED: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),

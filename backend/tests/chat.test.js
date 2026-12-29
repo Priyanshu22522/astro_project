@@ -190,5 +190,5 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
     expect(q6.body.data.usage.premium).toBe(true);
     expect(q6.body.data.usage.kundliLeft).toBeNull();
     expect(q6.body.data.usage.questionsLeft).toBeNull();
-  });
+  }, 30_000);
 });

@@ -230,7 +230,7 @@ describe('Phases 4-9: Full Platform Backend (Catalog, Cart, Orders, Webhooks, Su
 
     // Verify via checkout signature endpoint
     const keySecret = process.env.RAZORPAY_KEY_SECRET || 'dev-key-secret';
-    const paymentId = `pay_sub_${runId}`;
+    const paymentId = `pay_mock_sub_${runId}`;
     const checkoutSig = crypto.createHmac('sha256', keySecret).update(`${subProvOrderId}|${paymentId}`).digest('hex');
 
     const verified = await request(app)

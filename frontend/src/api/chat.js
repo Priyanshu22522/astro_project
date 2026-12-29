@@ -11,4 +11,4 @@ export const getChatHistory = (kundliId) =>
   api.get(`/chat/${kundliId}`).then((res) => res.data);
 
 export const sendChatMessage = (body) =>
-  api.post('/chat', body).then((res) => res.data);
+  api.post('/chat', body, { timeout: 35000 }).then((res) => res.data);
