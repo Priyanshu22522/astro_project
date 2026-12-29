@@ -11,13 +11,26 @@ import * as usersApi from '../../api/users';
 import { clearPendingBirthProfile, loadPendingBirthProfile } from '../../utils/pendingBirthProfile';
 import { DecorativeDiamondChart } from '../../components/shared/CelestialCharts';
 
+const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(3, 'Enter your email or 10-digit mobile number')
+  .max(254)
+  .refine(
+    (val) => (val.includes('@') ? EMAIL_REGEX.test(val) : PHONE_REGEX.test(val)),
+    'Enter a valid email or 10-digit Indian mobile number starting with 6–9'
+  );
+
 const passwordSchema = z.object({
-  identifier: z.string().trim().min(3, 'Enter your email or 10-digit phone number'),
+  identifier: identifierSchema,
   password: z.string().min(1, 'Password is required'),
 });
 
 const otpRequestSchema = z.object({
-  destination: z.string().trim().min(3, 'Enter your email or 10-digit phone number'),
+  destination: identifierSchema,
 });
 
 const otpVerifySchema = z.object({

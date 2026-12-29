@@ -2,20 +2,35 @@ const { z } = require('zod');
 
 const emailSchema = z.string().trim().email('Enter a valid email address').max(254);
 
+// Strict Indian 10-digit mobile number (optional +91 / 91 prefix, must start with 6-9)
+const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
+
 const phoneSchema = z
   .string()
   .trim()
-  .min(8, 'Enter a valid phone number')
-  .max(20, 'Enter a valid phone number')
-  .refine((val) => {
-    const digits = val.replace(/\D/g, '');
-    return digits.length >= 10 && digits.length <= 15;
-  }, 'Enter a valid phone number');
+  .regex(PHONE_REGEX, 'Enter a valid 10-digit Indian mobile number starting with 6–9');
+
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(3, 'Enter a valid email address or 10-digit mobile number')
+  .max(254)
+  .refine(
+    (val) =>
+      val.includes('@')
+        ? emailSchema.safeParse(val).success
+        : PHONE_REGEX.test(val),
+    'Enter a valid email address or 10-digit mobile number starting with 6–9'
+  );
 
 const passwordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
-  .max(128, 'Password must be at most 128 characters');
+  .max(128, 'Password must be at most 128 characters')
+  .refine(
+    (val) => /[A-Za-z]/.test(val) && /\d/.test(val),
+    'Password must include at least one letter and one number'
+  );
 
 const dateSchema = z
   .string()
@@ -98,7 +113,7 @@ const registerSchema = z
 
 const loginSchema = z
   .object({
-    identifier: z.string().trim().min(3).max(254).optional(),
+    identifier: identifierSchema.optional(),
     email: emailSchema.optional(),
     phone: phoneSchema.optional(),
     password: z.string().min(1, 'Password is required').max(128),
@@ -110,7 +125,7 @@ const loginSchema = z
 
 const otpRequestSchema = z
   .object({
-    destination: z.string().trim().min(3).max(254).optional(),
+    destination: identifierSchema.optional(),
     phone: phoneSchema.optional(),
     email: emailSchema.optional(),
     purpose: z.enum(['login', 'verify_email', 'verify_phone']).default('login'),
@@ -122,7 +137,7 @@ const otpRequestSchema = z
 
 const otpVerifySchema = z
   .object({
-    destination: z.string().trim().min(3).max(254).optional(),
+    destination: identifierSchema.optional(),
     phone: phoneSchema.optional(),
     email: emailSchema.optional(),
     code: z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),

@@ -222,10 +222,13 @@ export default function ProfilePage() {
             <input
               id="prof-phone"
               type="tel"
+              inputMode="tel"
+              maxLength={13}
+              pattern="(\+91)?[6-9][0-9]{9}"
               className="input-celestial"
               placeholder="+919876543210"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, '').slice(0, 13))}
             />
           </div>
           <div className="sm:col-span-2">
@@ -352,11 +355,16 @@ export default function ProfilePage() {
               />
               <input
                 type="tel"
-                placeholder="Phone number"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
+                placeholder="10-digit mobile number"
                 className="input-celestial"
                 required
                 value={addrForm.phone}
-                onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value })}
+                onChange={(e) =>
+                  setAddrForm({ ...addrForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })
+                }
               />
               <input
                 type="text"

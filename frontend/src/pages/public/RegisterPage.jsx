@@ -17,11 +17,18 @@ const registerSchema = z
       .string()
       .trim()
       .refine(
-        (val) => !val || /^[6-9]\d{9}$/.test(val.replace(/\D/g, '').slice(-10)),
-        'Enter a valid 10-digit Indian mobile number starting with 6–9'
+        (val) => !val || /^[6-9]\d{9}$/.test(val),
+        'Enter exactly 10 digits starting with 6–9'
       )
       .optional(),
-    password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128)
+      .refine(
+        (val) => /[A-Za-z]/.test(val) && /\d/.test(val),
+        'Password must include at least one letter and one number'
+      ),
     referralCode: z.string().trim().max(32).optional(),
     rememberDevice: z.boolean().optional(),
   })
@@ -171,10 +178,17 @@ export default function RegisterPage() {
               <input
                 id="reg-phone"
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 autoComplete="tel"
                 className="input-celestial"
                 placeholder="9876543210"
-                {...register('phone')}
+                {...register('phone', {
+                  onChange: (e) => {
+                    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  },
+                })}
               />
               {errors.phone && <p className="text-xs text-[#efa2a0] mt-1">{errors.phone.message}</p>}
             </div>

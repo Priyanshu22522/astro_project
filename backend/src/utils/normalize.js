@@ -8,18 +8,17 @@ function normalizePhone(phone) {
   if (!phone) return null;
   const raw = String(phone).trim();
   if (!raw) return null;
+  if (!/^(?:\+?91[\s-]?)?[6-9]\d{9}$/.test(raw)) {
+    return null;
+  }
   const digits = raw.replace(/\D/g, '');
-  // Standardize 10-digit Indian mobile numbers to E.164 (+91...)
   if (digits.length === 10) {
     return `+91${digits}`;
   }
   if (digits.length === 12 && digits.startsWith('91')) {
     return `+${digits}`;
   }
-  if (raw.startsWith('+') && digits.length >= 8 && digits.length <= 15) {
-    return `+${digits}`;
-  }
-  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : raw;
+  return null;
 }
 
 function detectIdentifierChannel(identifier) {
