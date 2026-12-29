@@ -17,10 +17,10 @@ import ProfilePage from './pages/account/ProfilePage';
 import KundliPage from './pages/account/KundliPage';
 import ChatPage from './pages/account/ChatPage';
 import ReferralsPage from './pages/account/ReferralsPage';
+import CheckoutPage from './pages/account/CheckoutPage';
+import OrdersPage from './pages/account/OrdersPage';
 import {
   BookingsPage,
-  CheckoutPage,
-  OrdersPage,
   WishlistPage,
 } from './pages/account/PlaceholderPages';
 

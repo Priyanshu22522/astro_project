@@ -110,7 +110,7 @@ export default function CartDrawer() {
                 </strong>
               </div>
               <p className="text-xs text-[#88837a]">
-                Server-side pricing, coupons, and Razorpay checkout will activate in Phase 4.
+                Shipping and discounts are calculated securely at checkout via Razorpay.
               </p>
               <Link
                 to="/checkout"
