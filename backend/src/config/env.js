@@ -48,6 +48,7 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  ASTRO_PROVIDER: z.string().default('vedastro'),
   ASTRO_API_URL: z.string().optional(),
   ASTRO_API_KEY: z.string().optional(),
   FREE_KUNDLI_LIMIT: z.coerce.number().int().min(0).default(2),

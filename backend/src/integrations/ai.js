@@ -8,12 +8,29 @@
 const { env } = require('../config/env');
 
 function buildSystemPrompt(kundli) {
+  const chart = kundli.chart_json || kundli.chart || null;
+  const ascendant =
+    chart?.ascendant && typeof chart.ascendant === 'object'
+      ? `${chart.ascendant.sign || 'Unknown'} (${chart.ascendant.degree || ''})`
+      : chart?.ascendant || null;
+  const planetSummary =
+    !kundli.is_sample && Array.isArray(chart?.planets) && chart.planets.length > 0
+      ? chart.planets
+          .map(
+            (p) =>
+              `${p.name}: ${p.sign || '?'}${p.house ? ` (${p.house})` : ''}${p.nakshatra ? ` · ${p.nakshatra}` : ''}${p.retrograde ? ' [R]' : ''}`
+          )
+          .join('; ')
+      : null;
+
   const birthSummary = [
     `DOB: ${kundli.dob}`,
     `Birth time: ${kundli.birth_time ? String(kundli.birth_time).slice(0, 5) : 'Unknown'}`,
     `Place: ${kundli.place}`,
-    kundli.rashi ? `Rashi: ${kundli.rashi}` : null,
+    ascendant ? `Lagna/Ascendant: ${ascendant}` : null,
+    kundli.rashi ? `Rashi (Moon sign): ${kundli.rashi}` : null,
     kundli.nakshatra ? `Nakshatra: ${kundli.nakshatra}` : null,
+    planetSummary ? `Planets: ${planetSummary}` : null,
     kundli.is_sample
       ? 'Important: Planetary positions have NOT been computed by an ephemeris API yet (this chart uses sample placeholders). Do NOT invent specific planetary degrees, dashas, or transits.'
       : null,
