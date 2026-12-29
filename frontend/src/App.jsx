@@ -49,6 +49,7 @@ export default function App() {
             <Route path="profile" element={<ProfilePage />} />
             <Route path="kundli" element={<KundliPage />} />
             <Route path="chat" element={<ChatPage />} />
+            <Route path="chat/:kundliId" element={<ChatPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="bookings" element={<BookingsPage />} />
             <Route path="subscriptions" element={<BookingsPage />} />

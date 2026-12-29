@@ -1,12 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router';
+import { ArrowRight, Loader2, MessageSquare, Sparkles } from 'lucide-react';
+import toast from 'react-hot-toast';
 import * as usersApi from '../../api/users';
+import * as chatApi from '../../api/chat';
 import { formatDateIST } from '../../utils/format';
 import { NorthIndianKundliOutline } from '../../components/shared/CelestialCharts';
-import { BackendPendingNotice, EmptyState, Spinner } from '../../components/ui/Primitives';
+import { EmptyState, Spinner } from '../../components/ui/Primitives';
 
 export default function KundliPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [creating, setCreating] = useState(false);
+
   const { data, isLoading } = useQuery({
     queryKey: ['me', 'birth-profile'],
     queryFn: usersApi.getBirthProfile,
@@ -15,6 +22,31 @@ export default function KundliPage() {
   if (isLoading) return <Spinner label="Loading your birth profile…" />;
 
   const birthProfile = data?.birthProfile;
+
+  const handleOpenChat = async () => {
+    if (!birthProfile || creating) return;
+    setCreating(true);
+    try {
+      const res = await chatApi.createKundli({
+        personName: birthProfile.fullName || 'My Chart',
+        dob: birthProfile.dob,
+        time: birthProfile.birthTime || null,
+        place: birthProfile.placeName,
+        latitude: birthProfile.latitude,
+        longitude: birthProfile.longitude,
+        timezone: birthProfile.timezone,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['chat', 'kundlis'] }),
+        queryClient.invalidateQueries({ queryKey: ['chat', 'usage'] }),
+      ]);
+      navigate(`/account/chat/${res.kundli.id}`);
+    } catch (err) {
+      toast.error(err.message || 'Could not open chat for this Kundli.');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   if (!birthProfile) {
     return (
@@ -45,16 +77,25 @@ export default function KundliPage() {
             Birth Chart for <em className="italic text-[#efd18e]">{birthProfile.fullName || 'You'}.</em>
           </h1>
         </div>
-        <Link to="/account/profile" className="btn-outline-gold px-5 py-2.5 text-center">
-          Edit birth details
-        </Link>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            disabled={creating}
+            onClick={handleOpenChat}
+            className="btn-gold px-5 py-2.5 inline-flex items-center gap-2 cursor-pointer"
+          >
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+            Ask AI about this chart
+          </button>
+          <Link to="/account/profile" className="btn-outline-gold px-5 py-2.5 text-center">
+            Edit birth details
+          </Link>
+        </div>
       </div>
 
-      <BackendPendingNotice
-        phase="Phase 2 · Kundli Calculation & Caching API"
-        title="No fake planetary calculations shown"
-        details="Your real birth coordinates are saved in Neon PostgreSQL (`birth_profiles`). Connecting a verified Vedic ephemeris / astrology API (`POST /api/v1/kundli`) will populate Lagna, Sun, Moon, Rashi, Nakshatra, and planetary placements here."
-      />
+      <div className="border border-[#d3ac694d] bg-[#d3ac690f] px-4 py-3.5 text-xs text-[#d8c49f]">
+        <strong className="text-[#efd18e]">Sample Chart Mode:</strong> Your real birth coordinates are saved in Neon PostgreSQL. Connect <code className="text-[#efd18e]">ASTRO_API_URL</code> &amp; <code className="text-[#efd18e]">ASTRO_API_KEY</code> in <code className="text-[#efd18e]">backend/.env</code> to replace sample placeholders with real sidereal planetary positions.
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-6">

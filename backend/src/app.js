@@ -14,6 +14,7 @@ const { sendSuccess } = require('./utils/response');
 const authRoutes = require('./modules/auth/auth.routes');
 const usersRoutes = require('./modules/users/users.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
+const chatRoutes = require('./modules/chat/chat.routes');
 
 const logger = pino({
   level: env.NODE_ENV === 'test' ? 'silent' : env.isProd ? 'info' : 'debug',
@@ -28,6 +29,11 @@ const logger = pino({
       'req.body.code',
       'req.body.refreshToken',
       'req.body.birthProfile',
+      'req.body.message',
+      'req.body.dob',
+      'req.body.birthDate',
+      'req.body.time',
+      'req.body.birthTime',
     ],
     censor: '[REDACTED]',
   },
@@ -82,12 +88,13 @@ app.get('/ready', async (_req, res) => {
   }
 });
 
-// Phase 1 API routes
+// API routes (public routes stay mounted ABOVE the authenticated chat router)
 const apiV1 = express.Router();
 apiV1.use(apiLimiter);
 apiV1.use('/auth', authRoutes);
 apiV1.use('/me', usersRoutes);
 apiV1.use('/admin', adminRoutes);
+apiV1.use('/', chatRoutes);
 
 app.use('/api/v1', apiV1);
 

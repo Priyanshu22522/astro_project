@@ -1,0 +1,111 @@
+// Pluggable AI Astrology Companion adapter.
+// Uses OpenAI Chat Completions API via Node's native fetch when OPENAI_API_KEY is configured.
+// Falls back to a clearly marked [Test reply] response when OPENAI_API_KEY is empty.
+// SECURITY: Never send user's email, phone, or password to the AI provider. Never log message contents.
+
+const { env } = require('../config/env');
+
+function buildSystemPrompt(kundli) {
+  const birthSummary = [
+    `DOB: ${kundli.dob}`,
+    `Birth time: ${kundli.birth_time ? String(kundli.birth_time).slice(0, 5) : 'Unknown'}`,
+    `Place: ${kundli.place}`,
+    kundli.rashi ? `Rashi: ${kundli.rashi}` : null,
+    kundli.nakshatra ? `Nakshatra: ${kundli.nakshatra}` : null,
+    kundli.is_sample
+      ? 'Important: Planetary positions have NOT been computed by an ephemeris API yet (this chart uses sample placeholders). Do NOT invent specific planetary degrees, dashas, or transits.'
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  return [
+    'You are Nakshatra Aura, a calm, thoughtful, reflective Vedic astrology companion.',
+    'Rules:',
+    '1. Answer only astrology and personal-reflection questions related to the user\'s supplied birth context.',
+    '2. Rely strictly on the supplied chart data; never invent planetary positions, signs, or degrees.',
+    '3. Do not give guaranteed predictions, fear-based statements, or pressure the user to buy remedies.',
+    '4. Never give medical, legal, or financial advice.',
+    '5. Keep answers warm, grounded, concise (2–4 short paragraphs), and respectful.',
+    `Supplied birth context: ${birthSummary}`,
+  ].join('\n');
+}
+
+async function generateAstrologyReply({ kundli, history, message }) {
+  if (!env.OPENAI_API_KEY) {
+    const sampleNotice = kundli.is_sample
+      ? ' (Note: Sample chart is active — connect ASTRO_API_URL & ASTRO_API_KEY for real planetary placements.)'
+      : '';
+    return {
+      reply:
+        `[Test reply] Thank you for your reflection about "${message.slice(0, 120)}${message.length > 120 ? '…' : ''}". ` +
+        `This chat is connected end-to-end with Neon PostgreSQL for birth profile ${kundli.person_name} (${kundli.dob}, ${kundli.place}). ` +
+        `Add OPENAI_API_KEY to backend/.env to enable live AI responses.${sampleNotice}`,
+      provider: 'test-fallback',
+      tokensUsed: null,
+    };
+  }
+
+  const messages = [
+    { role: 'system', content: buildSystemPrompt(kundli) },
+    ...history.slice(-10).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content,
+    })),
+    { role: 'user', content: message },
+  ];
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: env.OPENAI_MODEL,
+        messages,
+        max_tokens: 500,
+        temperature: 0.7,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const err = new Error('AI assistant could not generate a response right now. Please try again.');
+      err.status = 502;
+      err.code = 'AI_PROVIDER_ERROR';
+      throw err;
+    }
+
+    const data = await res.json();
+    const reply = data?.choices?.[0]?.message?.content?.trim();
+    if (!reply) {
+      const err = new Error('AI assistant returned an empty response. Please try again.');
+      err.status = 502;
+      err.code = 'AI_EMPTY_RESPONSE';
+      throw err;
+    }
+
+    return {
+      reply,
+      provider: env.OPENAI_MODEL,
+      tokensUsed: data?.usage?.total_tokens ?? null,
+    };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      const timeoutErr = new Error('AI assistant timed out. Your question quota was not deducted — please retry.');
+      timeoutErr.status = 502;
+      timeoutErr.code = 'AI_TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { generateAstrologyReply, buildSystemPrompt };

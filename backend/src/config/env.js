@@ -35,6 +35,13 @@ const envSchema = z.object({
   ENABLE_DEV_OTP_RESPONSE: boolFromEnv.default(false),
   REFRESH_COOKIE_NAME: z.string().default('na_refresh_token'),
   ALLOW_BODY_REFRESH_TOKEN: boolFromEnv.default(true),
+  // Phase 2 & 3: Kundli & AI Chatbot (all optional with safe defaults)
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  ASTRO_API_URL: z.string().optional(),
+  ASTRO_API_KEY: z.string().optional(),
+  FREE_KUNDLI_LIMIT: z.coerce.number().int().min(0).default(2),
+  FREE_QUESTION_LIMIT: z.coerce.number().int().min(0).default(5),
 });
 
 function loadEnv() {
