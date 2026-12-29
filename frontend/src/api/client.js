@@ -6,12 +6,54 @@ const BASE_URL =
     ? 'https://nakshatra-aura-api.onrender.com/api/v1'
     : 'http://localhost:5000/api/v1');
 
+const REFRESH_STORAGE_KEY = 'na_refresh_fallback';
+const SESSION_HINT_KEY = 'na_has_session';
+
 let accessToken = null;
 let refreshPromise = null;
 let onAuthCleared = null;
 
+function readStorage(key) {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (value) {
+      localStorage.setItem(key, value);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+export function setRefreshToken(token) {
+  writeStorage(REFRESH_STORAGE_KEY, token || null);
+  writeStorage(SESSION_HINT_KEY, token ? '1' : null);
+}
+
+export function getRefreshToken() {
+  return readStorage(REFRESH_STORAGE_KEY);
+}
+
+export function clearStoredTokens() {
+  accessToken = null;
+  writeStorage(REFRESH_STORAGE_KEY, null);
+  writeStorage(SESSION_HINT_KEY, null);
+}
+
 export function setAccessToken(token) {
   accessToken = token || null;
+  if (token) {
+    writeStorage(SESSION_HINT_KEY, '1');
+  }
 }
 
 export function getAccessToken() {
@@ -55,14 +97,15 @@ api.interceptors.request.use((config) => {
 
 async function performTokenRefresh() {
   if (!refreshPromise) {
+    const storedRefreshToken = getRefreshToken();
     refreshPromise = axios
       .post(
         `${BASE_URL}/auth/refresh`,
-        {},
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
         {
           withCredentials: true,
           headers: { 'Content-Type': 'application/json' },
-          timeout: 15000,
+          timeout: 25000,
         }
       )
       .then((res) => {
@@ -71,6 +114,9 @@ async function performTokenRefresh() {
           throw new Error('No access token returned');
         }
         setAccessToken(data.accessToken);
+        if (data.refreshToken) {
+          setRefreshToken(data.refreshToken);
+        }
         return data;
       })
       .finally(() => {
@@ -81,10 +127,20 @@ async function performTokenRefresh() {
 }
 
 export async function silentRefreshSession() {
+  // Skip calling /auth/refresh for first-time logged-out visitors (avoids 401 console noise)
+  if (!getRefreshToken() && !readStorage(SESSION_HINT_KEY)) {
+    return null;
+  }
   try {
     return await performTokenRefresh();
-  } catch {
-    setAccessToken(null);
+  } catch (err) {
+    const status = err?.response?.status;
+    // Only clear stored session on real auth rejection, not transient Render cold-start timeouts
+    if (status === 401 || status === 403) {
+      clearStoredTokens();
+    } else {
+      setAccessToken(null);
+    }
     return null;
   }
 }
@@ -116,8 +172,13 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${refreshed.accessToken}`;
         return api(originalRequest);
       } catch (refreshErr) {
-        setAccessToken(null);
-        if (onAuthCleared) onAuthCleared();
+        const refreshStatus = refreshErr?.response?.status;
+        if (refreshStatus === 401 || refreshStatus === 403) {
+          clearStoredTokens();
+          if (onAuthCleared) onAuthCleared();
+        } else {
+          setAccessToken(null);
+        }
         return Promise.reject(normalizeError(refreshErr));
       }
     }

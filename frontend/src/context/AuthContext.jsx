@@ -3,8 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as authApi from '../api/auth';
 import * as usersApi from '../api/users';
 import {
+  clearStoredTokens,
+  getRefreshToken,
   registerAuthClearedHandler,
   setAccessToken,
+  setRefreshToken,
   silentRefreshSession,
 } from '../api/client';
 
@@ -25,7 +28,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const clearLocalSession = useCallback(() => {
-    setAccessToken(null);
+    clearStoredTokens();
     setUser(null);
     setBirthProfile(null);
     queryClient.clear();
@@ -63,6 +66,9 @@ export function AuthProvider({ children }) {
   const applyAuthResult = useCallback((result) => {
     if (result?.accessToken) {
       setAccessToken(result.accessToken);
+    }
+    if (result?.refreshToken) {
+      setRefreshToken(result.refreshToken);
     }
     if (result?.user) {
       setUser(result.user);
@@ -107,7 +113,11 @@ export function AuthProvider({ children }) {
   const logout = useCallback(
     async (allDevices = false) => {
       try {
-        await authApi.logout({ allDevices });
+        const storedRefreshToken = getRefreshToken();
+        await authApi.logout({
+          allDevices,
+          ...(storedRefreshToken ? { refreshToken: storedRefreshToken } : {}),
+        });
       } catch {
         // Clear local state even if network fails
       } finally {
