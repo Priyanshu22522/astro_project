@@ -1,7 +1,9 @@
 // Pluggable AI Astrology Companion adapter.
-// Uses OpenAI Chat Completions API via Node's native fetch when OPENAI_API_KEY is configured.
-// Falls back to a clearly marked [Test reply] response when OPENAI_API_KEY is empty.
-// SECURITY: Never send user's email, phone, or password to the AI provider. Never log message contents.
+// Priority:
+//   1. Google Gemini API (GEMINI_API_KEY + GEMINI_MODEL, default: gemini-2.5-flash)
+//   2. OpenAI Chat Completions API (OPENAI_API_KEY + OPENAI_MODEL)
+//   3. Clearly labeled [Test reply] fallback when neither key is set.
+// SECURITY: Never send user's email, phone, or password to the AI provider. Never log message contents or API keys.
 
 const { env } = require('../config/env');
 
@@ -22,7 +24,7 @@ function buildSystemPrompt(kundli) {
   return [
     'You are Nakshatra Aura, a calm, thoughtful, reflective Vedic astrology companion.',
     'Rules:',
-    '1. Answer only astrology and personal-reflection questions related to the user\'s supplied birth context.',
+    "1. Answer only astrology and personal-reflection questions related to the user's supplied birth context.",
     '2. Rely strictly on the supplied chart data; never invent planetary positions, signs, or degrees.',
     '3. Do not give guaranteed predictions, fear-based statements, or pressure the user to buy remedies.',
     '4. Never give medical, legal, or financial advice.',
@@ -31,21 +33,85 @@ function buildSystemPrompt(kundli) {
   ].join('\n');
 }
 
-async function generateAstrologyReply({ kundli, history, message }) {
-  if (!env.OPENAI_API_KEY) {
-    const sampleNotice = kundli.is_sample
-      ? ' (Note: Sample chart is active — connect ASTRO_API_URL & ASTRO_API_KEY for real planetary placements.)'
-      : '';
-    return {
-      reply:
-        `[Test reply] Thank you for your reflection about "${message.slice(0, 120)}${message.length > 120 ? '…' : ''}". ` +
-        `This chat is connected end-to-end with Neon PostgreSQL for birth profile ${kundli.person_name} (${kundli.dob}, ${kundli.place}). ` +
-        `Add OPENAI_API_KEY to backend/.env to enable live AI responses.${sampleNotice}`,
-      provider: 'test-fallback',
-      tokensUsed: null,
-    };
-  }
+async function callGemini({ kundli, history, message }) {
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
+  const contents = [
+    ...history.slice(-10).map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    })),
+    { role: 'user', parts: [{ text: message }] },
+  ];
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: buildSystemPrompt(kundli) }],
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 600,
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
+      const errMsg = errBody?.error?.message || `Gemini API returned HTTP ${res.status}`;
+      const err = new Error(`AI assistant failed: ${errMsg}`);
+      err.status = 502;
+      err.code = 'AI_PROVIDER_ERROR';
+      throw err;
+    }
+
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const reply = parts
+      .map((p) => p?.text || '')
+      .join('')
+      .trim();
+
+    if (!reply) {
+      const err = new Error('AI assistant returned an empty response. Please try again.');
+      err.status = 502;
+      err.code = 'AI_EMPTY_RESPONSE';
+      throw err;
+    }
+
+    return {
+      reply,
+      provider: model,
+      tokensUsed: data?.usageMetadata?.totalTokenCount ?? null,
+    };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      const timeoutErr = new Error(
+        'AI assistant timed out. Your question quota was not deducted — please retry.'
+      );
+      timeoutErr.status = 502;
+      timeoutErr.code = 'AI_TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callOpenAI({ kundli, history, message }) {
   const messages = [
     { role: 'system', content: buildSystemPrompt(kundli) },
     ...history.slice(-10).map((m) => ({
@@ -97,7 +163,9 @@ async function generateAstrologyReply({ kundli, history, message }) {
     };
   } catch (err) {
     if (err.name === 'AbortError') {
-      const timeoutErr = new Error('AI assistant timed out. Your question quota was not deducted — please retry.');
+      const timeoutErr = new Error(
+        'AI assistant timed out. Your question quota was not deducted — please retry.'
+      );
       timeoutErr.status = 502;
       timeoutErr.code = 'AI_TIMEOUT';
       throw timeoutErr;
@@ -106,6 +174,27 @@ async function generateAstrologyReply({ kundli, history, message }) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function generateAstrologyReply({ kundli, history, message }) {
+  if (env.GEMINI_API_KEY) {
+    return callGemini({ kundli, history, message });
+  }
+  if (env.OPENAI_API_KEY) {
+    return callOpenAI({ kundli, history, message });
+  }
+
+  const sampleNotice = kundli.is_sample
+    ? ' (Note: Sample chart is active — connect ASTRO_API_URL & ASTRO_API_KEY for real planetary placements.)'
+    : '';
+  return {
+    reply:
+      `[Test reply] Thank you for your reflection about "${message.slice(0, 120)}${message.length > 120 ? '…' : ''}". ` +
+      `This chat is connected end-to-end with Neon PostgreSQL for birth profile ${kundli.person_name} (${kundli.dob}, ${kundli.place}). ` +
+      `Add GEMINI_API_KEY or OPENAI_API_KEY to backend/.env to enable live AI responses.${sampleNotice}`,
+    provider: 'test-fallback',
+    tokensUsed: null,
+  };
 }
 
 module.exports = { generateAstrologyReply, buildSystemPrompt };

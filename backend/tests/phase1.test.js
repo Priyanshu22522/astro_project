@@ -29,7 +29,7 @@ describe('Phase 1: Auth, Authorization, Profile & Birth Details (Neon PostgreSQL
     const health = await request(app).get('/health');
     expect(health.status).toBe(200);
     expect(health.body.success).toBe(true);
-    expect(health.body.data.phase).toBe(1);
+    expect(health.body.data.phase).toBe('complete');
 
     const ready = await request(app).get('/ready');
     expect(ready.status).toBe(200);

@@ -6,18 +6,15 @@ const controller = require('./chat.controller');
 
 const router = express.Router();
 
-// Every route mounted on this router requires authentication.
-// Mount public routes ABOVE this router in app.js.
-router.use(requireAuth);
+router.get('/usage', requireAuth, controller.getUsage);
 
-router.get('/usage', controller.getUsage);
+router.get('/kundli', requireAuth, controller.listKundlis);
+router.post('/kundli', requireAuth, validate({ body: schema.createKundliSchema }), controller.createKundli);
 
-router.get('/kundli', controller.listKundlis);
-router.post('/kundli', validate({ body: schema.createKundliSchema }), controller.createKundli);
-
-router.post('/chat', validate({ body: schema.sendMessageSchema }), controller.sendMessage);
+router.post('/chat', requireAuth, validate({ body: schema.sendMessageSchema }), controller.sendMessage);
 router.get(
   '/chat/:kundliId',
+  requireAuth,
   validate({ params: schema.kundliIdParamSchema }),
   controller.getChatHistory
 );

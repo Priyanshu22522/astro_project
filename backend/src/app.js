@@ -14,6 +14,13 @@ const { sendSuccess } = require('./utils/response');
 const authRoutes = require('./modules/auth/auth.routes');
 const usersRoutes = require('./modules/users/users.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
+const catalogRoutes = require('./modules/catalog/catalog.routes');
+const cartRoutes = require('./modules/cart/cart.routes');
+const plansRoutes = require('./modules/plans/plans.routes');
+const ordersRoutes = require('./modules/orders/orders.routes');
+const { paymentsRouter, razorpayWebhookHandler } = require('./modules/payments/payments.routes');
+const referralsRoutes = require('./modules/referrals/referrals.routes');
+const { router: kundliRoutes } = require('./modules/kundli/kundli.routes');
 const chatRoutes = require('./modules/chat/chat.routes');
 
 const logger = pino({
@@ -30,6 +37,7 @@ const logger = pino({
       'req.body.refreshToken',
       'req.body.birthProfile',
       'req.body.message',
+      'req.body.content',
       'req.body.dob',
       'req.body.birthDate',
       'req.body.time',
@@ -48,7 +56,6 @@ app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow requests with no Origin header (curl, Postman, server-to-server health checks)
       if (!origin) return callback(null, true);
       if (env.corsOrigins.includes(origin)) return callback(null, true);
       const err = new Error(`CORS origin "${origin}" is not allowed`);
@@ -69,11 +76,19 @@ app.use(
   })
 );
 app.use(cookieParser());
+
+// IMPORTANT: Razorpay webhook MUST be mounted BEFORE express.json() so rawBody signature check works!
+app.post(
+  '/api/v1/webhooks/razorpay',
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  razorpayWebhookHandler
+);
+
 app.use(express.json({ limit: '100kb' }));
 
 // Liveness & readiness probes
 app.get('/health', (_req, res) => {
-  sendSuccess(res, { status: 'ok', service: 'nakshatra-aura-api', phase: 1 });
+  sendSuccess(res, { status: 'ok', service: 'nakshatra-aura-api', phase: 'complete' });
 });
 
 app.get('/ready', async (_req, res) => {
@@ -88,12 +103,23 @@ app.get('/ready', async (_req, res) => {
   }
 });
 
-// API routes (public routes stay mounted ABOVE the authenticated chat router)
+// Mount API v1 routes: public routes ABOVE any router with router.use(requireAuth)
 const apiV1 = express.Router();
 apiV1.use(apiLimiter);
+
+// Public + mixed routes
 apiV1.use('/auth', authRoutes);
+apiV1.use('/', catalogRoutes); // public GET /categories, /products, /products/:slug; auth POST review
+apiV1.use('/', plansRoutes);   // public GET /plans; auth GET /subscriptions, /bookings
+
+// Authenticated module routes
 apiV1.use('/me', usersRoutes);
 apiV1.use('/admin', adminRoutes);
+apiV1.use('/', cartRoutes);
+apiV1.use('/', ordersRoutes);
+apiV1.use('/', paymentsRouter);
+apiV1.use('/', referralsRoutes);
+apiV1.use('/', kundliRoutes);
 apiV1.use('/', chatRoutes);
 
 app.use('/api/v1', apiV1);

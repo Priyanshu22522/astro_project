@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "worker": "node src/worker.js",
+    "jobs:run-once": "node src/worker.js --once",
     "migrate": "node scripts/migrate.js",
     "seed:admin": "node scripts/seed-admin.js",
     "premium": "node scripts/set-premium.js",

@@ -35,13 +35,31 @@ const envSchema = z.object({
   ENABLE_DEV_OTP_RESPONSE: boolFromEnv.default(false),
   REFRESH_COOKIE_NAME: z.string().default('na_refresh_token'),
   ALLOW_BODY_REFRESH_TOKEN: boolFromEnv.default(true),
+  // OTP delivery (Email via Resend, SMS via MSG91 — all optional)
+  EMAIL_PROVIDER: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('Nakshatra Aura <onboarding@resend.dev>'),
+  SMS_PROVIDER: z.string().optional(),
+  MSG91_AUTH_KEY: z.string().optional(),
+  MSG91_TEMPLATE_ID: z.string().optional(),
+  MSG91_SENDER_ID: z.string().optional(),
   // Phase 2 & 3: Kundli & AI Chatbot (all optional with safe defaults)
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   ASTRO_API_URL: z.string().optional(),
   ASTRO_API_KEY: z.string().optional(),
   FREE_KUNDLI_LIMIT: z.coerce.number().int().min(0).default(2),
   FREE_QUESTION_LIMIT: z.coerce.number().int().min(0).default(5),
+  // Phase 4-9: Payments, Geocoding, Notifications & Storage (all optional)
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  GEOCODE_API_URL: z.string().default('https://geocoding-api.open-meteo.com/v1/search'),
+  WHATSAPP_API_KEY: z.string().optional(),
+  STORAGE_BUCKET: z.string().optional(),
+  ORDER_EXPIRY_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
 });
 
 function loadEnv() {
