@@ -191,7 +191,7 @@ async function getChatHistory(userId, kundliId) {
   };
 }
 
-async function sendChatMessage(userId, { kundliId, message, clientMessageId = null }) {
+async function sendChatMessage(userId, { kundliId, message, language = 'en', clientMessageId = null }) {
   // 1. Validate ownership + reserve question slot race-safely inside transaction
   const reserved = await withTransaction(async (client) => {
     const kundli = await repo.findKundliByIdForUser(client, userId, kundliId);
@@ -268,6 +268,7 @@ async function sendChatMessage(userId, { kundliId, message, clientMessageId = nu
       kundli: reserved.kundli,
       history: reserved.history,
       message,
+      language,
     });
   } catch (err) {
     // Refund the question slot by deleting the unanswered user message

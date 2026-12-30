@@ -7,7 +7,13 @@
 
 const { env } = require('../config/env');
 
-function buildSystemPrompt(kundli) {
+const LANGUAGE_INSTRUCTIONS = {
+  en: 'Respond in clear, calm English.',
+  hi: 'Respond strictly in natural, respectful Hindi (हिन्दी) using Devanagari script.',
+  sa: 'Respond strictly in graceful, clear, simple Sanskrit (संस्कृतम्) using Devanagari script.',
+};
+
+function buildSystemPrompt(kundli, language = 'en') {
   const chart = kundli.chart_json || kundli.chart || null;
   const ascendant =
     chart?.ascendant && typeof chart.ascendant === 'object'
@@ -46,11 +52,12 @@ function buildSystemPrompt(kundli) {
     '3. Do not give guaranteed predictions, fear-based statements, or pressure the user to buy remedies.',
     '4. Never give medical, legal, or financial advice.',
     '5. Keep answers warm, grounded, concise (2–4 short paragraphs), and respectful.',
+    `6. ${LANGUAGE_INSTRUCTIONS[language] || LANGUAGE_INSTRUCTIONS.en}`,
     `Supplied birth context: ${birthSummary}`,
   ].join('\n');
 }
 
-async function callGemini({ kundli, history, message }) {
+async function callGemini({ kundli, history, message, language = 'en' }) {
   const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
@@ -77,7 +84,7 @@ async function callGemini({ kundli, history, message }) {
         },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: buildSystemPrompt(kundli) }],
+            parts: [{ text: buildSystemPrompt(kundli, language) }],
           },
           contents,
           generationConfig: {
@@ -139,9 +146,9 @@ async function callGemini({ kundli, history, message }) {
   }
 }
 
-async function callOpenAI({ kundli, history, message }) {
+async function callOpenAI({ kundli, history, message, language = 'en' }) {
   const messages = [
-    { role: 'system', content: buildSystemPrompt(kundli) },
+    { role: 'system', content: buildSystemPrompt(kundli, language) },
     ...history.slice(-10).map((m) => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
       content: m.content,
@@ -204,12 +211,12 @@ async function callOpenAI({ kundli, history, message }) {
   }
 }
 
-async function generateAstrologyReply({ kundli, history, message }) {
+async function generateAstrologyReply({ kundli, history, message, language = 'en' }) {
   if (env.GEMINI_API_KEY) {
-    return callGemini({ kundli, history, message });
+    return callGemini({ kundli, history, message, language });
   }
   if (env.OPENAI_API_KEY) {
-    return callOpenAI({ kundli, history, message });
+    return callOpenAI({ kundli, history, message, language });
   }
 
   const sampleNotice = kundli.is_sample

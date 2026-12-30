@@ -11,20 +11,23 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { StatusBadge } from '../components/ui/Primitives';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 
 const navItems = [
-  { to: '/account', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/account/profile', label: 'Profile & Birth Details', icon: User },
-  { to: '/account/kundli', label: 'My Kundli', icon: Sparkles },
-  { to: '/account/chat', label: 'AI Consultation', icon: MessageSquare },
-  { to: '/account/orders', label: 'Orders', icon: Package },
-  { to: '/account/bookings', label: 'Bookings & Plans', icon: CalendarClock },
-  { to: '/account/referrals', label: 'Referrals & Wallet', icon: Gift },
+  { to: '/account', key: 'acct.dashboard', icon: LayoutDashboard, end: true },
+  { to: '/account/profile', key: 'acct.profile', icon: User },
+  { to: '/account/kundli', key: 'acct.kundli', icon: Sparkles },
+  { to: '/account/chat', key: 'acct.chat', icon: MessageSquare },
+  { to: '/account/orders', key: 'acct.orders', icon: Package },
+  { to: '/account/bookings', key: 'acct.bookings', icon: CalendarClock },
+  { to: '/account/referrals', key: 'acct.referrals', icon: Gift },
 ];
 
 export default function AccountLayout() {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -37,7 +40,7 @@ export default function AccountLayout() {
       <div className="flex flex-col md:flex-row gap-8 items-start">
         <aside className="w-full md:w-64 shrink-0 border border-[#dbbc8238] bg-[#15171d] p-5 space-y-5">
           <div className="pb-4 border-b border-[#dbbc8224]">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-[#d3ac69]">My Sanctuary</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-[#d3ac69]">{t('acct.sanctuary')}</p>
             <h2 className="font-serif-display text-2xl text-[#f0ece4] mt-1 truncate">
               {user?.name || 'Seeker'}
             </h2>
@@ -46,10 +49,13 @@ export default function AccountLayout() {
               <StatusBadge tone="gold">{user?.role}</StatusBadge>
               {user?.emailVerified && <StatusBadge tone="success">Email Verified</StatusBadge>}
             </div>
+            <div className="mt-3">
+              <LanguageSwitcher compact />
+            </div>
           </div>
 
           <nav className="flex flex-col gap-1" aria-label="Account navigation">
-            {navItems.map(({ to, label, icon: Icon, end }) => (
+            {navItems.map(({ to, key, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -63,7 +69,7 @@ export default function AccountLayout() {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                <span>{label}</span>
+                <span>{t(key)}</span>
               </NavLink>
             ))}
 
@@ -79,7 +85,7 @@ export default function AccountLayout() {
                 }
               >
                 <Shield className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                <span>Admin Panel</span>
+                <span>{t('acct.adminPanel')}</span>
               </NavLink>
             )}
           </nav>
@@ -90,7 +96,7 @@ export default function AccountLayout() {
             className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs text-[#efa2a0] border border-[#d97c7638] hover:bg-[#d97c7616] transition-colors cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
-            <span>Sign out</span>
+            <span>{t('acct.signout')}</span>
           </button>
         </aside>
 

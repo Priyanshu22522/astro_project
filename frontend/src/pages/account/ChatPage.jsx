@@ -18,8 +18,10 @@ import toast from 'react-hot-toast';
 import * as chatApi from '../../api/chat';
 import { searchBirthPlaces } from '../../api/places';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { formatDateIST, formatDateTimeIST } from '../../utils/format';
 import { Spinner, StatusBadge } from '../../components/ui/Primitives';
+import LanguageSwitcher from '../../components/ui/LanguageSwitcher';
 
 const STARTER_QUESTIONS = [
   'What themes should I reflect on with my birth details?',
@@ -32,6 +34,7 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, birthProfile } = useAuth();
+  const { language, t } = useLanguage();
 
   const [showNewForm, setShowNewForm] = useState(false);
   const [messageInput, setMessageInput] = useState('');
@@ -230,6 +233,7 @@ export default function ChatPage() {
       const res = await chatApi.sendChatMessage({
         kundliId: activeKundliId,
         message: text,
+        language,
         clientMessageId,
       });
 
@@ -277,11 +281,12 @@ export default function ChatPage() {
             <span className="eyebrow-line" /> Astrology Companion
           </p>
           <h1 className="font-serif-display text-4xl text-[#f0ece4] mt-1.5">
-            Ask <em className="italic text-[#efd18e]">the stars.</em>
+            {t('chat.title1')} <em className="italic text-[#efd18e]">{t('chat.title2')}</em>
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <LanguageSwitcher compact />
           {usage?.premium ? (
             <StatusBadge tone="gold">
               <Crown className="h-3 w-3" /> Premium · Unlimited
@@ -289,10 +294,10 @@ export default function ChatPage() {
           ) : (
             <>
               <StatusBadge tone={usage?.kundliLeft === 0 ? 'error' : 'neutral'}>
-                {usage?.kundliLeft ?? 0} Kundlis left
+                {usage?.kundliLeft ?? 0} {usage?.kundliLeft === 1 ? 'Kundli' : 'Kundlis'} left
               </StatusBadge>
               <StatusBadge tone={usage?.questionsLeft === 0 ? 'error' : 'gold'}>
-                {usage?.questionsLeft ?? 0} questions left
+                {usage?.questionsLeft ?? 0} {usage?.questionsLeft === 1 ? 'question' : 'questions'} left
               </StatusBadge>
             </>
           )}
@@ -301,7 +306,7 @@ export default function ChatPage() {
             onClick={openNewKundliModal}
             className="btn-gold px-4 py-2 inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" /> New Kundli
+            <Plus className="h-3.5 w-3.5" /> {t('chat.newKundli')}
           </button>
         </div>
       </div>
@@ -525,7 +530,7 @@ export default function ChatPage() {
                     placeholder={
                       !usage?.premium && usage?.questionsLeft === 0
                         ? 'Free question limit reached — upgrade to continue…'
-                        : 'Ask a thoughtful question about your chart…'
+                        : t('chat.placeholder')
                     }
                     value={messageInput}
                     disabled={sending}
@@ -557,7 +562,7 @@ export default function ChatPage() {
                   <span>
                     {usage?.premium
                       ? 'Unlimited questions active'
-                      : `${usage?.questionsLeft ?? 0} of ${usage?.freeLimits?.questions ?? 5} free questions remaining`}
+                      : `${usage?.questionsLeft ?? 0} of ${usage?.freeLimits?.questions ?? 5} free questions remaining`} · {t('chat.replyLangNote')}
                   </span>
                   <span>{messageInput.length}/1,000</span>
                 </div>

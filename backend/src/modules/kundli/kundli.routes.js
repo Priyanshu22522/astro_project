@@ -21,6 +21,7 @@ const messageBodySchema = z.object({
   content: z.string().trim().min(1).max(1000).optional(),
   message: z.string().trim().min(1).max(1000).optional(),
   topic: z.string().trim().max(60).optional(),
+  language: z.enum(['en', 'hi', 'sa']).optional().default('en'),
   clientMessageId: z.string().uuid('Invalid clientMessageId').optional(),
 }).refine((d) => Boolean(d.content || d.message), {
   message: 'Provide content or message',
@@ -290,6 +291,7 @@ router.post(
           kundli: reserved.conv,
           history: reserved.history,
           message: text,
+          language: req.body.language || 'en',
         });
       } catch (err) {
         await releaseDailyQuestion(pool, req.user.id, reserved.slot.usage_date).catch(() => {});

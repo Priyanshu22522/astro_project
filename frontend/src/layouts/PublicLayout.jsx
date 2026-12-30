@@ -3,13 +3,16 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ArrowRight, Menu, Shield, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 import { BrandLogo } from '../components/ui/Primitives';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher';
 import CartDrawer from '../components/shared/CartDrawer';
 import ConsultationModal from '../components/shared/ConsultationModal';
 
 export default function PublicLayout() {
   const { user, isAuthenticated } = useAuth();
   const { itemCount, openDrawer } = useCart();
+  const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('');
@@ -38,13 +41,13 @@ export default function PublicLayout() {
       {/* Announcement Bar */}
       <div className="bg-[#17191f] border-b border-[#c9aa7233] text-[#d8c49f] text-[10px] sm:text-[11px] tracking-[0.08em] px-4 py-2 flex items-center justify-center gap-2 text-center">
         <span className="text-[#d3ac69]">✦</span>
-        <span>A little clarity for your cosmic journey</span>
+        <span>{t('announce.text')}</span>
         <Link
           to="/#kundli"
           onClick={() => navigate('/#kundli')}
           className="text-[#efd18e] inline-flex items-center gap-1 ml-1 hover:underline"
         >
-          Begin your free reading <ArrowRight className="h-3 w-3" />
+          {t('announce.cta')} <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
 
@@ -60,27 +63,30 @@ export default function PublicLayout() {
             className="hidden lg:flex items-center gap-8 text-[11px] uppercase tracking-[0.14em] text-[#d7d1c7]"
           >
             <a href="/#kundli" className="hover:text-[#efd18e] transition-colors">
-              Kundli study
+              {t('nav.kundli')}
             </a>
             <Link to="/shop" className="hover:text-[#efd18e] transition-colors">
-              The remedies
+              {t('nav.shop')}
             </Link>
             <Link to="/plans" className="hover:text-[#efd18e] transition-colors">
-              Membership
+              {t('nav.plans')}
             </Link>
             <a href="/#heritage" className="hover:text-[#efd18e] transition-colors">
-              Our heritage
+              {t('nav.heritage')}
             </a>
             <button
               type="button"
               onClick={() => openConsultation('')}
               className="btn-outline-gold px-4 py-2.5 inline-flex items-center gap-2 cursor-pointer"
             >
-              Book a consultation <ArrowRight className="h-3.5 w-3.5" />
+              {t('nav.consult')} <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden md:block">
+              <LanguageSwitcher compact />
+            </div>
             {isAuthenticated ? (
               <div className="hidden sm:flex items-center gap-2">
                 {(user?.role === 'admin' || user?.role === 'staff') && (
@@ -88,7 +94,7 @@ export default function PublicLayout() {
                     to="/admin"
                     className="px-3 py-2 text-[10px] uppercase tracking-[0.12em] border border-[#d3ac6955] text-[#efd18e] hover:bg-[#d3ac691c] inline-flex items-center gap-1.5"
                   >
-                    <Shield className="h-3.5 w-3.5" /> Admin
+                    <Shield className="h-3.5 w-3.5" /> {t('nav.admin')}
                   </Link>
                 )}
                 <Link
@@ -96,7 +102,7 @@ export default function PublicLayout() {
                   className="px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-[#f0ece4] hover:text-[#efd18e] inline-flex items-center gap-1.5"
                 >
                   <User className="h-4 w-4 text-[#d3ac69]" />
-                  <span>{user?.name?.split(' ')[0] || 'Account'}</span>
+                  <span>{user?.name?.split(' ')[0] || t('nav.account')}</span>
                 </Link>
               </div>
             ) : (
@@ -105,10 +111,10 @@ export default function PublicLayout() {
                   to="/login"
                   className="px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-[#d7d1c7] hover:text-[#efd18e]"
                 >
-                  Sign in
+                  {t('nav.signin')}
                 </Link>
                 <Link to="/register" className="btn-gold px-4 py-2.5">
-                  Join
+                  {t('nav.join')}
                 </Link>
               </div>
             )}
@@ -142,24 +148,27 @@ export default function PublicLayout() {
         {/* Mobile Menu */}
         {menuOpen && (
           <div className="lg:hidden bg-[#15171e] border-b border-[#dbbc8244] px-6 py-5 flex flex-col gap-3 text-xs uppercase tracking-[0.14em] text-[#d7d1c7]">
+            <div className="pb-2">
+              <LanguageSwitcher />
+            </div>
             <a href="/#kundli" onClick={() => setMenuOpen(false)} className="py-1.5 hover:text-[#efd18e]">
-              Kundli study
+              {t('nav.kundli')}
             </a>
             <Link to="/shop" onClick={() => setMenuOpen(false)} className="py-1.5 hover:text-[#efd18e]">
-              The remedies
+              {t('nav.shop')}
             </Link>
             <Link to="/plans" onClick={() => setMenuOpen(false)} className="py-1.5 hover:text-[#efd18e]">
-              Membership
+              {t('nav.plans')}
             </Link>
             <a href="/#heritage" onClick={() => setMenuOpen(false)} className="py-1.5 hover:text-[#efd18e]">
-              Our heritage
+              {t('nav.heritage')}
             </a>
             <button
               type="button"
               onClick={() => openConsultation('')}
               className="btn-outline-gold py-2.5 px-4 text-left inline-flex items-center justify-between mt-1"
             >
-              Book a consultation <ArrowRight className="h-3.5 w-3.5" />
+              {t('nav.consult')} <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <div className="pt-3 border-t border-[#dbbc822b] flex items-center gap-3">
               {isAuthenticated ? (
@@ -198,35 +207,35 @@ export default function PublicLayout() {
           <div className="md:col-span-4 space-y-4">
             <BrandLogo compact />
             <p className="text-sm leading-relaxed max-w-xs">
-              A quieter way to explore the wisdom of the stars, and the wisdom within.
+              {t('footer.tagline')}
             </p>
           </div>
 
           <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-8 text-sm">
             <div className="space-y-2.5">
-              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">Explore</h4>
-              <a href="/#kundli" className="block hover:text-[#efd18e]">Kundli study</a>
-              <Link to="/shop" className="block hover:text-[#efd18e]">Celestial shop</Link>
-              <Link to="/plans" className="block hover:text-[#efd18e]">Membership</Link>
-              <a href="/#heritage" className="block hover:text-[#efd18e]">Our heritage</a>
+              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">{t('footer.explore')}</h4>
+              <a href="/#kundli" className="block hover:text-[#efd18e]">{t('nav.kundli')}</a>
+              <Link to="/shop" className="block hover:text-[#efd18e]">{t('footer.shop')}</Link>
+              <Link to="/plans" className="block hover:text-[#efd18e]">{t('nav.plans')}</Link>
+              <a href="/#heritage" className="block hover:text-[#efd18e]">{t('nav.heritage')}</a>
             </div>
             <div className="space-y-2.5">
-              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">Account</h4>
-              <Link to="/login" className="block hover:text-[#efd18e]">Sign in</Link>
-              <Link to="/register" className="block hover:text-[#efd18e]">Create account</Link>
-              <Link to="/account" className="block hover:text-[#efd18e]">My dashboard</Link>
+              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">{t('footer.account')}</h4>
+              <Link to="/login" className="block hover:text-[#efd18e]">{t('nav.signin')}</Link>
+              <Link to="/register" className="block hover:text-[#efd18e]">{t('footer.createAccount')}</Link>
+              <Link to="/account" className="block hover:text-[#efd18e]">{t('footer.dashboard')}</Link>
               <button
                 type="button"
                 onClick={() => openConsultation('')}
                 className="block text-left hover:text-[#efd18e] cursor-pointer"
               >
-                Consultations
+                {t('footer.consultations')}
               </button>
             </div>
             <div className="col-span-2 sm:col-span-1 space-y-2.5">
-              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">A little note</h4>
+              <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">{t('footer.noteTitle')}</h4>
               <p className="text-xs leading-relaxed text-[#88837a]">
-                Astrology is for reflection and personal insight. It is not a substitute for professional medical, legal, or financial advice.
+                {t('footer.note')}
               </p>
             </div>
           </div>
@@ -235,10 +244,10 @@ export default function PublicLayout() {
         <div className="border-t border-[#dbbc8220] px-6 py-5 max-w-[1160px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#88837a]">
           <span>© {new Date().getFullYear()} Nakshatra Aura</span>
           <span>
-            Made with intention <span className="text-[#d3ac69]">✦</span>
+            {t('footer.madeWith')} <span className="text-[#d3ac69]">✦</span>
           </span>
           <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="hover:text-[#efd18e]">
-            Back to the beginning ↑
+            {t('footer.backTop')}
           </a>
         </div>
       </footer>
