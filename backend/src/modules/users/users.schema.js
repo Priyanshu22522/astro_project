@@ -10,7 +10,7 @@ const updateMeSchema = z
     name: z.string().trim().min(1).max(120).optional(),
     email: emailSchema.optional(),
     phone: phoneSchema.optional(),
-    language: z.enum(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml']).optional(),
+    language: z.enum(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml', 'pa']).optional(),
     rememberDevice: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {

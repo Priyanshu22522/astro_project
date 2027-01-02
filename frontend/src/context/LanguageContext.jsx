@@ -2,16 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import en from '../locales/en';
 import hi from '../locales/hi';
 import sa from '../locales/sa';
-import { bn, gu, kn, ml, mr, or, ta, te, ur } from '../locales/indian';
+import { bn, gu, kn, ml, mr, or, pa, ta, te, ur } from '../locales/indian';
 import { getAccessToken } from '../api/client';
 import * as usersApi from '../api/users';
 
 const STORAGE_KEY = 'na_language';
-const BACKEND_SUPPORTED = new Set(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml']);
+const BACKEND_SUPPORTED = new Set(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml', 'pa']);
 
 export const LANGUAGE_OPTIONS = [
-  { code: 'en', label: 'EN', native: 'English', name: 'English' },
   { code: 'hi', label: 'हिन्दी', native: 'हिन्दी', name: 'Hindi' },
+  { code: 'en', label: 'EN', native: 'English', name: 'English' },
   { code: 'bn', label: 'বাংলা', native: 'বাংলা', name: 'Bengali' },
   { code: 'mr', label: 'मराठी', native: 'मराठी', name: 'Marathi' },
   { code: 'te', label: 'తెలుగు', native: 'తెలుగు', name: 'Telugu' },
@@ -19,13 +19,11 @@ export const LANGUAGE_OPTIONS = [
   { code: 'gu', label: 'ગુજરાતી', native: 'ગુજરાતી', name: 'Gujarati' },
   { code: 'ur', label: 'اردو', native: 'اردو', name: 'Urdu', rtl: true },
   { code: 'kn', label: 'ಕನ್ನಡ', native: 'ಕನ್ನಡ', name: 'Kannada' },
-  { code: 'or', label: 'ଓଡ଼ିଆ', native: 'ଓଡ଼ିଆ', name: 'Odia' },
-  { code: 'ml', label: 'മലയാളം', native: 'മലയാളം', name: 'Malayalam' },
-  { code: 'sa', label: 'संस्कृतम्', native: 'संस्कृतम्', name: 'Sanskrit' },
+  { code: 'pa', label: 'ਪੰਜਾਬੀ', native: 'ਪੰਜਾਬੀ', name: 'Punjabi' },
 ];
 
-const VALID_LANGS = LANGUAGE_OPTIONS.map((l) => l.code);
-const TRANSLATIONS = { en, hi, sa, bn, mr, te, ta, gu, ur, kn, or, ml };
+const VALID_LANGS = [...LANGUAGE_OPTIONS.map((l) => l.code), 'or', 'ml', 'sa'];
+const TRANSLATIONS = { en, hi, sa, bn, mr, te, ta, gu, ur, kn, or, ml, pa };
 
 const LanguageContext = createContext(null);
 

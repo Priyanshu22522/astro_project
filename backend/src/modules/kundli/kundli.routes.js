@@ -21,7 +21,7 @@ const messageBodySchema = z.object({
   content: z.string().trim().min(1).max(1000).optional(),
   message: z.string().trim().min(1).max(1000).optional(),
   topic: z.string().trim().max(60).optional(),
-  language: z.enum(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml']).optional().default('en'),
+  language: z.enum(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml', 'pa']).optional().default('en'),
   clientMessageId: z.string().uuid('Invalid clientMessageId').optional(),
 }).refine((d) => Boolean(d.content || d.message), {
   message: 'Provide content or message',

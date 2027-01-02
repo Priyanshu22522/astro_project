@@ -20,6 +20,7 @@ const LANGUAGE_INSTRUCTIONS = {
   kn: 'Respond strictly in natural, respectful Kannada (ಕನ್ನಡ) using Kannada script.',
   or: 'Respond strictly in natural, respectful Odia (ଓଡ଼ିଆ) using Odia script.',
   ml: 'Respond strictly in natural, respectful Malayalam (മലയാളം) using Malayalam script.',
+  pa: 'Respond strictly in natural, respectful Punjabi (ਪੰਜਾਬੀ) using Gurmukhi script.',
 };
 
 function buildSystemPrompt(kundli, language = 'en') {

@@ -249,6 +249,37 @@ export const or = {
   'chatbot.placeholder': 'ତାରାମାନଙ୍କୁ ପଚାରନ୍ତୁ…',
 };
 
+export const pa = {
+  'nav.consultations': 'ਸਲਾਹ-ਮਸ਼ਵਰਾ',
+  'nav.horoscope': 'ਰਾਸ਼ੀਫਲ',
+  'nav.freeServices': 'ਮੁਫ਼ਤ ਸੇਵਾਵਾਂ',
+  'nav.calculators': 'ਕੈਲਕੂਲੇਟਰ',
+  'nav.panchang': 'ਪੰਚਾਂਗ',
+  'nav.shop': 'ਸ਼ਾਪ',
+  'nav.plans': 'ਮੈਂਬਰਸ਼ਿਪ',
+  'nav.astrologers': 'ਜੋਤਸ਼ੀ',
+  'nav.talkNow': 'ਹੁਣੇ ਗੱਲ ਕਰੋ',
+  'nav.firstChatFree': 'ਪਹਿਲੀ ਚੈਟ ਮੁਫ਼ਤ',
+  'nav.signin': 'ਸਾਈਨ ਇਨ',
+  'nav.join': 'ਸ਼ਾਮਲ ਹੋਵੋ',
+  'promo.title': 'ਆਪਣੀ ਬ੍ਰਹਿਮੰਡੀ ਯਾਤਰਾ ਖੋਜੋ',
+  'promo.highlight': 'ਪਹਿਲੀ ਚੈਟ ਮੁਫ਼ਤ',
+  'promo.desc': 'ਮਾਹਰ ਜੋਤਸ਼ੀਆਂ ਨਾਲ ਜੁੜੋ ਅਤੇ ਆਪਣੇ ਜੀਵਨ ਲਈ ਨਿੱਜੀ ਮਾਰਗਦਰਸ਼ਨ ਪ੍ਰਾਪਤ ਕਰੋ।',
+  'promo.cta': 'ਹੁਣੇ ਚੈਟ ਕਰੋ',
+  'astro.heading1': 'ਭਾਰਤ ਦੇ ਪ੍ਰਮੁੱਖ',
+  'astro.heading2': 'ਜੋਤਸ਼ੀਆਂ',
+  'astro.heading3': 'ਨਾਲ ਗੱਲ ਕਰੋ',
+  'astro.desc': 'ਤਜਰਬੇਕਾਰ ਜੋਤਸ਼ੀਆਂ ਨਾਲ ਜੁੜ ਕੇ ਆਪਣੇ ਜੀਵਨ ਦੇ ਮਹੱਤਵਪੂਰਨ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਪਾਓ।',
+  'astro.viewAll': 'ਸਾਰੇ ਜੋਤਸ਼ੀ ਦੇਖੋ',
+  'astro.chatNow': 'ਹੁਣੇ ਚੈਟ ਕਰੋ',
+  'astro.liveNow': 'ਹੁਣੇ ਲਾਈਵ',
+  'astro.demoBadge': 'ਡੈਮੋ ਪ੍ਰੋਫਾਈਲ',
+  'astro.verified': 'ਤਸਦੀਕਸ਼ੁਦਾ',
+  'chatbot.title': 'ਨਕਸ਼ਤਰ AI ਗਾਈਡ',
+  'chatbot.welcomeTitle': 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਸਾਧਕ।',
+  'chatbot.placeholder': 'ਤਾਰਿਆਂ ਨੂੰ ਪੁੱਛੋ…',
+};
+
 export const ml = {
   'nav.consultations': 'കൺസൾട്ടേഷനുകൾ',
   'nav.horoscope': 'രാശിഫലം',
