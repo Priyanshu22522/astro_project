@@ -1,6 +1,9 @@
 const { env } = require('../../config/env');
+const { pool } = require('../../db/pool');
 const { sendSuccess, sendCreated } = require('../../utils/response');
+const { forbidden } = require('../../utils/errors');
 const authService = require('./auth.service');
+const authRepo = require('./auth.repository');
 
 function refreshCookieOptions() {
   const options = {
@@ -152,9 +155,41 @@ async function changePassword(req, res, next) {
   }
 }
 
+async function adminLogin(req, res, next) {
+  try {
+    const result = await authService.loginWithPassword(req.body, getRequestMeta(req));
+    if (!['admin', 'staff'].includes(result.user?.role)) {
+      await authRepo
+        .revokeRefreshToken(pool, require('../../utils/crypto').hashRefreshToken(result.session.refreshToken))
+        .catch(() => {});
+      return next(
+        forbidden('ADMIN_ACCESS_REQUIRED', 'This portal is restricted to authorized administrators.')
+      );
+    }
+    await authRepo
+      .writeAuditLog(pool, {
+        actorId: result.user.id,
+        action: 'admin.login',
+        entity: 'user',
+        entityId: result.user.id,
+        diff: { role: result.user.role, ip: req.ip || null },
+      })
+      .catch(() => {});
+    res.cookie(env.REFRESH_COOKIE_NAME, result.session.refreshToken, refreshCookieOptions());
+    return sendSuccess(res, {
+      user: result.user,
+      birthProfile: result.birthProfile,
+      ...formatSessionResponse(result.session),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   register,
   login,
+  adminLogin,
   requestOtp,
   verifyOtp,
   refresh,

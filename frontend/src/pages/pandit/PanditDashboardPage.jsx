@@ -16,15 +16,48 @@ export function PanditOverviewPage() {
 
   if (isLoading) return <Spinner label={t('common.loading')} />;
   const stats = data?.stats || {};
+  const profile = data?.profile || {};
+  const vStatus = profile.verificationStatus || (profile.isVerified ? 'approved' : 'pending');
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">
-          <span className="eyebrow-line" /> {t('pandit.portal')}
-        </p>
-        <h1 className="font-serif-display text-4xl text-[#f0ece4] mt-1">{t('pandit.dashboard')}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">
+            <span className="eyebrow-line" /> {t('pandit.portal')}
+          </p>
+          <h1 className="font-serif-display text-4xl text-[#f0ece4] mt-1">{t('pandit.dashboard')}</h1>
+        </div>
+        <StatusBadge
+          tone={vStatus === 'approved' ? 'success' : vStatus === 'pending' ? 'gold' : 'error'}
+        >
+          Verification: {vStatus}
+        </StatusBadge>
       </div>
+
+      {vStatus === 'pending' && (
+        <div className="border border-[#efd18e55] bg-[#d3ac6914] p-4 text-xs text-[#efd18e] leading-relaxed">
+          Your Pandit application is currently <strong>pending review</strong>. You will appear in the public astrologer listing and receive consultation requests once approved by an administrator.
+          {profile.docsRequested && profile.docsRequestNote && (
+            <p className="mt-2 text-[#f0ece4]">
+              <strong>Additional documents requested:</strong> {profile.docsRequestNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      {vStatus === 'rejected' && (
+        <div className="border border-[#d97c7655] bg-[#d97c7614] p-4 text-xs text-[#efa2a0] leading-relaxed">
+          Your application was <strong>rejected</strong>.
+          {profile.rejectionReason ? ` Reason: ${profile.rejectionReason}` : ''}
+        </div>
+      )}
+
+      {vStatus === 'suspended' && (
+        <div className="border border-[#d97c7655] bg-[#d97c7614] p-4 text-xs text-[#efa2a0] leading-relaxed">
+          Your profile is currently <strong>suspended</strong> and hidden from the public astrologer directory.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[

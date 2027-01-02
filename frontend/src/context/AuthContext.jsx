@@ -99,6 +99,14 @@ export function AuthProvider({ children }) {
     [applyAuthResult]
   );
 
+  const adminLogin = useCallback(
+    async (body) => {
+      const result = await authApi.adminLogin(body);
+      return applyAuthResult(result);
+    },
+    [applyAuthResult]
+  );
+
   const register = useCallback(
     async (body) => {
       const result = await authApi.register(body);
@@ -143,6 +151,7 @@ export function AuthProvider({ children }) {
         setBirthProfile,
         refreshMe,
         login,
+        adminLogin,
         register,
         verifyOtpLogin,
         logout,

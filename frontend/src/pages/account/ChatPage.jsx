@@ -24,6 +24,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { formatDateIST, formatDateTimeIST } from '../../utils/format';
 import { Spinner, StatusBadge } from '../../components/ui/Primitives';
 import LanguageSwitcher from '../../components/ui/LanguageSwitcher';
+import UsageLimitModal from '../../components/shared/UsageLimitModal';
 
 const STARTER_QUESTIONS = [
   'What themes should I reflect on with my birth details?',
@@ -358,11 +359,11 @@ export default function ChatPage() {
             </StatusBadge>
           ) : (
             <>
-              <StatusBadge tone={usage?.kundliLeft === 0 && !usage?.paidKundliCredits ? 'error' : 'neutral'}>
+              <StatusBadge tone="neutral">
                 {usage?.kundliLeft ?? 0} {usage?.kundliLeft === 1 ? 'Kundli' : 'Kundlis'} left
                 {usage?.paidKundliCredits > 0 ? ` (+${usage.paidKundliCredits} paid)` : ''}
               </StatusBadge>
-              <StatusBadge tone={usage?.questionsLeft === 0 && !usage?.paidQuestionCredits ? 'error' : 'gold'}>
+              <StatusBadge tone="gold">
                 {usage?.questionsLeft ?? 0} {usage?.questionsLeft === 1 ? 'question' : 'questions'} left
                 {usage?.paidQuestionCredits > 0 ? ` (+${usage.paidQuestionCredits} paid)` : ''}
               </StatusBadge>
@@ -486,7 +487,7 @@ export default function ChatPage() {
                 Begin your conversation
               </h2>
               <p className="text-sm text-[#b0b2b9] max-w-md">
-                Add a Kundli (name, date, time, and birthplace) to start chatting. Free accounts include 2 Kundlis and 5 questions.
+                Add a Kundli (name, date, time, and birthplace) to start chatting. Free accounts include 1 free Kundli and 2 free questions.
               </p>
               <button
                 type="button"
@@ -649,6 +650,16 @@ export default function ChatPage() {
           )}
         </div>
       </div>
+
+      {/* Soft golden/purple Usage Limit Popup */}
+      <UsageLimitModal
+        isOpen={Boolean(limitBanner)}
+        type={limitBanner?.type || 'question'}
+        message={limitBanner?.message}
+        buying={buyingCredit}
+        onBuy={() => handleBuyCredit(limitBanner?.type === 'kundli' ? 'kundli' : 'question')}
+        onClose={() => setLimitBanner(null)}
+      />
 
       {/* New Kundli Modal */}
       {showNewForm && (

@@ -11,6 +11,8 @@ const { parsePagination, buildMeta } = require('../../utils/pagination');
 const razorpay = require('../../integrations/razorpay');
 const { revokeAllUserRefreshTokens, writeAuditLog } = require('../auth/auth.repository');
 const { restoreOrderStockAndWallet, getSetting, DEFAULT_REFERRAL } = require('../orders/orders.service');
+const { creditTokensInTx, debitTokensInTx, tokensToCoins, TOKENS_PER_COIN } = require('../wallet/tokens.routes');
+const { createNotification } = require('../notifications/notifications.routes');
 const schema = require('./admin.schema');
 
 const router = express.Router();
@@ -82,6 +84,232 @@ const orderStatusBody = z.object({
   status: z.enum(['pending', 'paid', 'processing', 'shipped', 'delivered', 'completed', 'cancelled', 'expired', 'refunded']),
 });
 
+// ======================== OVERVIEW & ANALYTICS ========================
+function rangeToInterval(range) {
+  switch (range) {
+    case 'daily': return '1 day';
+    case 'weekly': return '7 days';
+    case 'yearly': return '365 days';
+    case 'monthly':
+    default: return '30 days';
+  }
+}
+
+router.get('/overview', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const range = ['daily', 'weekly', 'monthly', 'yearly'].includes(req.query.range)
+      ? req.query.range
+      : 'monthly';
+    const interval = rangeToInterval(range);
+
+    const [usersRes, panditsRes, subsRes, ordersRes, creditsRes, consultsRes, activityRes] =
+      await Promise.all([
+        pool.query(
+          `SELECT
+             count(*) FILTER (WHERE role = 'customer' AND status <> 'deleted')::int AS total_customers,
+             count(*) FILTER (WHERE role = 'customer' AND created_at >= now() - $1::interval)::int AS new_customers,
+             count(*) FILTER (WHERE role = 'pandit' AND status <> 'deleted')::int AS total_pandits,
+             count(*) FILTER (WHERE role = 'pandit' AND created_at >= now() - $1::interval)::int AS new_pandits
+           FROM users`,
+          [interval]
+        ),
+        pool.query(
+          `SELECT
+             count(*) FILTER (WHERE verification_status = 'approved')::int AS approved_pandits,
+             count(*) FILTER (WHERE verification_status = 'pending')::int AS pending_pandits,
+             count(*) FILTER (WHERE verification_status = 'rejected')::int AS rejected_pandits,
+             count(*) FILTER (WHERE verification_status = 'suspended')::int AS suspended_pandits
+           FROM pandit_profiles`
+        ),
+        pool.query(
+          `SELECT count(*) FILTER (WHERE status = 'active' AND ends_at > now())::int AS active_subscriptions
+           FROM subscriptions`
+        ),
+        pool.query(
+          `SELECT
+             COALESCE(sum(amount_paise) FILTER (WHERE status = 'captured'), 0)::bigint AS order_revenue_paise,
+             count(*) FILTER (WHERE status = 'captured')::int AS order_success_count,
+             count(*) FILTER (WHERE status = 'created')::int AS order_pending_count,
+             count(*) FILTER (WHERE status = 'failed')::int AS order_failed_count
+           FROM payments`
+        ),
+        pool.query(
+          `SELECT
+             COALESCE(sum(amount_paise) FILTER (WHERE status = 'captured'), 0)::bigint AS credit_revenue_paise,
+             count(*) FILTER (WHERE status = 'captured')::int AS credit_success_count,
+             count(*) FILTER (WHERE status = 'created')::int AS credit_pending_count,
+             count(*) FILTER (WHERE status = 'failed')::int AS credit_failed_count
+           FROM credit_purchases`
+        ),
+        pool.query(
+          `SELECT
+             count(*)::int AS total_consultations,
+             count(*) FILTER (WHERE status = 'pending')::int AS pending_consultations,
+             count(*) FILTER (WHERE status = 'completed')::int AS completed_consultations
+           FROM consultations`
+        ),
+        pool.query(
+          `SELECT
+             (SELECT count(*)::int FROM messages WHERE role = 'user') AS total_questions,
+             (SELECT count(*)::int FROM messages WHERE role = 'user' AND created_at >= now() - $1::interval) AS range_questions,
+             (SELECT count(*)::int FROM kundlis) AS total_kundlis,
+             (SELECT count(*)::int FROM kundlis WHERE created_at >= now() - $1::interval) AS range_kundlis`,
+          [interval]
+        ),
+      ]);
+
+    const u = usersRes.rows[0];
+    const p = panditsRes.rows[0];
+    const s = subsRes.rows[0];
+    const o = ordersRes.rows[0];
+    const cr = creditsRes.rows[0];
+    const co = consultsRes.rows[0];
+    const a = activityRes.rows[0];
+
+    return sendSuccess(res, {
+      range,
+      stats: {
+        totalCustomers: u.total_customers,
+        newCustomers: u.new_customers,
+        totalPandits: u.total_pandits,
+        newPandits: u.new_pandits,
+        approvedPandits: p.approved_pandits,
+        pendingPandits: p.pending_pandits,
+        rejectedPandits: p.rejected_pandits,
+        suspendedPandits: p.suspended_pandits,
+        activeSubscriptions: s.active_subscriptions,
+        totalRevenuePaise: Number(o.order_revenue_paise) + Number(cr.credit_revenue_paise),
+        orderRevenuePaise: Number(o.order_revenue_paise),
+        creditRevenuePaise: Number(cr.credit_revenue_paise),
+        successfulPayments: o.order_success_count + cr.credit_success_count,
+        pendingPayments: o.order_pending_count + cr.credit_pending_count,
+        failedPayments: o.order_failed_count + cr.credit_failed_count,
+        totalConsultations: co.total_consultations,
+        pendingConsultations: co.pending_consultations,
+        completedConsultations: co.completed_consultations,
+        totalQuestionsAsked: a.total_questions,
+        rangeQuestionsAsked: a.range_questions,
+        totalKundlisGenerated: a.total_kundlis,
+        rangeKundlisGenerated: a.range_kundlis,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/analytics', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const range = ['daily', 'weekly', 'monthly', 'yearly'].includes(req.query.range)
+      ? req.query.range
+      : 'monthly';
+    const interval = rangeToInterval(range);
+    const trunc = range === 'yearly' ? 'month' : 'day';
+
+    const [revSeries, revSplit, regGrowth, consultBreakdown, topCustomers, popularPlans] =
+      await Promise.all([
+        pool.query(
+          `SELECT to_char(date_trunc($2, created_at), 'YYYY-MM-DD') AS period,
+                  COALESCE(sum(amount_paise), 0)::bigint AS revenue_paise
+           FROM (
+             SELECT created_at, amount_paise FROM payments WHERE status = 'captured' AND created_at >= now() - $1::interval
+             UNION ALL
+             SELECT created_at, amount_paise FROM credit_purchases WHERE status = 'captured' AND created_at >= now() - $1::interval
+           ) combined
+           GROUP BY 1 ORDER BY 1 ASC`,
+          [interval, trunc]
+        ),
+        pool.query(
+          `SELECT
+             COALESCE((SELECT sum(oi.unit_price_paise * oi.quantity)
+                       FROM order_items oi
+                       JOIN orders o ON o.id = oi.order_id
+                       JOIN plans p ON p.id = oi.plan_id
+                       WHERE p.kind = 'subscription' AND o.status IN ('paid','processing','shipped','delivered','completed')), 0)::bigint AS subscription_paise,
+             COALESCE((SELECT sum(amount_paise) FROM credit_purchases WHERE kind = 'question' AND status = 'captured'), 0)::bigint AS question_paise,
+             COALESCE((SELECT sum(amount_paise) FROM credit_purchases WHERE kind = 'kundli' AND status = 'captured'), 0)::bigint AS kundli_paise,
+             COALESCE((SELECT sum(oi.unit_price_paise * oi.quantity)
+                       FROM order_items oi
+                       JOIN orders o ON o.id = oi.order_id
+                       WHERE oi.product_id IS NOT NULL AND o.status IN ('paid','processing','shipped','delivered','completed')), 0)::bigint AS remedies_paise`
+        ),
+        pool.query(
+          `SELECT to_char(date_trunc($2, created_at), 'YYYY-MM-DD') AS period,
+                  count(*) FILTER (WHERE role = 'customer')::int AS customers,
+                  count(*) FILTER (WHERE role = 'pandit')::int AS pandits
+           FROM users
+           WHERE created_at >= now() - $1::interval
+           GROUP BY 1 ORDER BY 1 ASC`,
+          [interval, trunc]
+        ),
+        pool.query(`SELECT status, count(*)::int AS count FROM consultations GROUP BY status`),
+        pool.query(
+          `SELECT u.id, u.name, u.email::text AS email,
+                  (SELECT count(*)::int FROM messages m WHERE m.user_id = u.id AND m.role = 'user') AS questions,
+                  (SELECT count(*)::int FROM kundlis k WHERE k.user_id = u.id) AS kundlis,
+                  u.token_balance::bigint AS token_balance
+           FROM users u
+           WHERE u.role = 'customer' AND u.status = 'active'
+           ORDER BY questions DESC, kundlis DESC
+           LIMIT 10`
+        ),
+        pool.query(
+          `SELECT p.name, p.kind, count(oi.id)::int AS orders,
+                  COALESCE(sum(oi.unit_price_paise * oi.quantity), 0)::bigint AS revenue_paise
+           FROM plans p
+           LEFT JOIN order_items oi ON oi.plan_id = p.id
+           GROUP BY p.id ORDER BY orders DESC LIMIT 8`
+        ),
+      ]);
+
+    return sendSuccess(res, {
+      range,
+      revenueSeries: revSeries.rows.map((r) => ({ period: r.period, revenuePaise: Number(r.revenue_paise) })),
+      revenueSplit: {
+        subscriptionPaise: Number(revSplit.rows[0].subscription_paise),
+        questionPaise: Number(revSplit.rows[0].question_paise),
+        kundliPaise: Number(revSplit.rows[0].kundli_paise),
+        remediesPaise: Number(revSplit.rows[0].remedies_paise),
+      },
+      registrationGrowth: regGrowth.rows,
+      consultationBreakdown: consultBreakdown.rows,
+      topCustomers: topCustomers.rows.map((c) => ({ ...c, token_balance: Number(c.token_balance) })),
+      popularServices: popularPlans.rows.map((p) => ({ ...p, revenue_paise: Number(p.revenue_paise) })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ======================== AUDIT LOGS ========================
+router.get('/audit-logs', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const { page, limit, offset } = parsePagination(req.query);
+    const action = req.query.action ? String(req.query.action).trim() : '';
+    const where = action ? `WHERE al.action ILIKE $1` : '';
+    const params = action ? [`%${action}%`] : [];
+    const limitIdx = params.length + 1;
+    const offsetIdx = params.length + 2;
+
+    const [countRes, listRes] = await Promise.all([
+      pool.query(`SELECT count(*)::int AS total FROM audit_logs al ${where}`, params),
+      pool.query(
+        `SELECT al.*, u.name AS actor_name, u.email::text AS actor_email, u.role AS actor_role
+         FROM audit_logs al
+         LEFT JOIN users u ON u.id = al.actor_id
+         ${where}
+         ORDER BY al.created_at DESC
+         LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        [...params, limit, offset]
+      ),
+    ]);
+
+    return sendSuccess(res, { logs: listRes.rows }, buildMeta(page, limit, countRes.rows[0].total));
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // ======================== USERS ========================
 router.get(
   '/users',
@@ -127,6 +355,83 @@ router.get(
   }
 );
 
+router.get(
+  '/users/:id',
+  requireRole('admin', 'staff'),
+  validate({ params: schema.userIdParamSchema }),
+  async (req, res, next) => {
+    try {
+      const id = req.params.id;
+      const userRes = await pool.query('SELECT * FROM users WHERE id = $1 LIMIT 1', [id]);
+      const user = userRes.rows[0];
+      if (!user) throw notFound('USER_NOT_FOUND', 'User not found.');
+
+      const [subsRes, kundlisRes, qCountRes, ordersRes, credRes, walletTxRes, consultsRes] =
+        await Promise.all([
+          pool.query(
+            `SELECT s.*, p.name AS plan_name, p.price_paise
+             FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+             WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 10`,
+            [id]
+          ),
+          pool.query(
+            `SELECT id, person_name, dob, place, rashi, nakshatra, is_sample, created_at
+             FROM kundlis WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
+            [id]
+          ),
+          pool.query(
+            `SELECT count(*)::int AS total_questions,
+                    count(*) FILTER (WHERE paid_source = 'free')::int AS free_questions,
+                    count(*) FILTER (WHERE paid_source = 'paid_question')::int AS paid_questions
+             FROM messages WHERE user_id = $1 AND role = 'user'`,
+            [id]
+          ),
+          pool.query(
+            `SELECT id, status, total_paise, created_at FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 15`,
+            [id]
+          ),
+          pool.query(
+            `SELECT id, kind, quantity, amount_paise, status, provider_order_id, provider_payment_id, created_at
+             FROM credit_purchases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 15`,
+            [id]
+          ),
+          pool.query(
+            `SELECT id, type, tokens, coins, reason, balance_after, created_at
+             FROM token_wallet_transactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
+            [id]
+          ),
+          pool.query(
+            `SELECT c.id, c.topic, c.status, c.fee_paise, c.created_at, u.name AS pandit_name
+             FROM consultations c JOIN users u ON u.id = c.pandit_id
+             WHERE c.user_id = $1 ORDER BY c.created_at DESC LIMIT 15`,
+            [id]
+          ),
+        ]);
+
+      return sendSuccess(res, {
+        user: {
+          ...formatPublicUser(user),
+          suspensionReason: user.suspension_reason || null,
+          suspendedAt: user.suspended_at || null,
+          tokenBalance: Number(user.token_balance || 0),
+          coinBalance: tokensToCoins(user.token_balance || 0),
+          paidQuestionCredits: Number(user.paid_question_credits || 0),
+          paidKundliCredits: Number(user.paid_kundli_credits || 0),
+        },
+        subscriptions: subsRes.rows,
+        kundlis: kundlisRes.rows,
+        questionUsage: qCountRes.rows[0],
+        orders: ordersRes.rows,
+        creditPurchases: credRes.rows,
+        walletTransactions: walletTxRes.rows,
+        consultations: consultsRes.rows,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 router.patch(
   '/users/:id',
   requireRole('admin'),
@@ -134,7 +439,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const targetId = req.params.id;
-      const { role, status } = req.body;
+      const { role, status, reason } = req.body;
 
       if (targetId === req.user.id && (status === 'blocked' || status === 'deleted')) {
         throw badRequest('SELF_MODIFICATION_DENIED', 'You cannot block or delete your own admin account.');
@@ -155,6 +460,14 @@ router.patch(
         if (status !== undefined) {
           sets.push(`status = $${idx++}`);
           values.push(status);
+          if (status === 'blocked') {
+            sets.push(`suspension_reason = $${idx++}`);
+            values.push(reason || null);
+            sets.push(`suspended_at = now()`);
+          } else if (status === 'active') {
+            sets.push(`suspension_reason = NULL`);
+            sets.push(`suspended_at = NULL`);
+          }
         }
 
         const afterRes = await client.query(
@@ -169,19 +482,337 @@ router.patch(
 
         await writeAuditLog(client, {
           actorId: req.user.id,
-          action: 'admin.update_user',
+          action: status === 'blocked' ? 'admin.suspend_user' : 'admin.update_user',
           entity: 'user',
           entityId: targetId,
           diff: {
             before: { role: before.role, status: before.status },
             after: { role: after.role, status: after.status },
+            reason: reason || null,
           },
         });
+
+        if (status && status !== before.status) {
+          await createNotification(client, {
+            userId: targetId,
+            type: status === 'active' ? 'success' : 'warning',
+            title: status === 'active' ? 'Account reactivated' : 'Account status updated',
+            message:
+              status === 'active'
+                ? 'Your Nakshatra Aura account is now active.'
+                : `Your account has been ${status}.${reason ? ` Reason: ${reason}` : ''}`,
+          });
+        }
 
         return after;
       });
 
       return sendSuccess(res, { user: formatPublicUser(result) });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// ======================== PANDIT VERIFICATION ========================
+router.get('/pandits', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const { page, limit, offset } = parsePagination(req.query);
+    const status = req.query.status ? String(req.query.status).trim() : '';
+    const q = req.query.q ? String(req.query.q).trim() : '';
+    const where = [`u.role = 'pandit'`];
+    const params = [];
+    let idx = 1;
+
+    if (['pending', 'approved', 'rejected', 'suspended'].includes(status)) {
+      where.push(`pp.verification_status = $${idx++}`);
+      params.push(status);
+    }
+    if (q) {
+      where.push(`(u.name ILIKE $${idx} OR u.email::text ILIKE $${idx} OR u.phone ILIKE $${idx})`);
+      params.push(`%${q}%`);
+      idx += 1;
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`;
+    const [countRes, listRes] = await Promise.all([
+      pool.query(
+        `SELECT count(*)::int AS total FROM pandit_profiles pp JOIN users u ON u.id = pp.user_id ${whereSql}`,
+        params
+      ),
+      pool.query(
+        `SELECT pp.*, u.name, u.email::text AS email, u.phone, u.status AS user_status, u.created_at AS joined_at,
+                (SELECT count(*)::int FROM consultations c WHERE c.pandit_id = pp.user_id) AS total_consultations
+         FROM pandit_profiles pp
+         JOIN users u ON u.id = pp.user_id
+         ${whereSql}
+         ORDER BY
+           CASE pp.verification_status WHEN 'pending' THEN 1 WHEN 'approved' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END,
+           pp.created_at DESC
+         LIMIT $${idx++} OFFSET $${idx++}`,
+        [...params, limit, offset]
+      ),
+    ]);
+
+    return sendSuccess(
+      res,
+      { pandits: listRes.rows },
+      buildMeta(page, limit, countRes.rows[0].total)
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch(
+  '/pandits/:id/verify',
+  requireRole('admin'),
+  validate({ params: idParam, body: schema.panditVerifySchema }),
+  async (req, res, next) => {
+    try {
+      const panditId = req.params.id;
+      const { verificationStatus, rejectionReason, adminNotes, docsRequested, docsRequestNote } = req.body;
+
+      if (verificationStatus === 'rejected' && !rejectionReason?.trim()) {
+        throw badRequest('REJECTION_REASON_REQUIRED', 'Please provide a reason when rejecting a Pandit application.');
+      }
+
+      const updated = await withTransaction(async (client) => {
+        const beforeRes = await client.query(
+          'SELECT * FROM pandit_profiles WHERE user_id = $1 FOR UPDATE',
+          [panditId]
+        );
+        const before = beforeRes.rows[0];
+        if (!before) throw notFound('PANDIT_NOT_FOUND', 'Pandit application not found.');
+
+        const isApproved = verificationStatus === 'approved';
+        const { rows } = await client.query(
+          `UPDATE pandit_profiles
+           SET verification_status = $2,
+               is_verified = $3,
+               rejection_reason = CASE WHEN $2 = 'rejected' THEN $4 ELSE NULL END,
+               admin_notes = COALESCE($5, admin_notes),
+               docs_requested = COALESCE($6, false),
+               docs_request_note = CASE WHEN COALESCE($6, false) THEN $7 ELSE NULL END,
+               verified_at = CASE WHEN $3 THEN now() ELSE verified_at END,
+               verified_by = $8
+           WHERE user_id = $1
+           RETURNING *`,
+          [
+            panditId,
+            verificationStatus,
+            isApproved,
+            rejectionReason || null,
+            adminNotes ?? null,
+            Boolean(docsRequested),
+            docsRequestNote || null,
+            req.user.id,
+          ]
+        );
+
+        await writeAuditLog(client, {
+          actorId: req.user.id,
+          action: `admin.pandit_${verificationStatus}`,
+          entity: 'pandit',
+          entityId: panditId,
+          diff: {
+            before: before.verification_status,
+            after: verificationStatus,
+            rejectionReason: rejectionReason || null,
+            docsRequested: Boolean(docsRequested),
+          },
+        });
+
+        let title = 'Pandit application updated';
+        let message = `Your verification status is now ${verificationStatus}.`;
+        let notifType = 'pandit';
+        if (verificationStatus === 'approved') {
+          title = 'Congratulations! Profile approved';
+          message = 'Your Pandit profile is now approved and live in the public astrologer directory.';
+          notifType = 'success';
+        } else if (verificationStatus === 'rejected') {
+          title = 'Pandit application rejected';
+          message = `Your application could not be approved. Reason: ${rejectionReason}`;
+          notifType = 'warning';
+        } else if (verificationStatus === 'suspended') {
+          title = 'Pandit profile suspended';
+          message = `Your profile has been suspended from the directory.${adminNotes ? ` Note: ${adminNotes}` : ''}`;
+          notifType = 'warning';
+        } else if (docsRequested) {
+          title = 'Additional documents requested';
+          message = docsRequestNote || 'Please upload additional verification documents in your Pandit profile.';
+          notifType = 'info';
+        }
+
+        await createNotification(client, {
+          userId: panditId,
+          type: notifType,
+          title,
+          message,
+          link: '/pandit/profile',
+        });
+
+        return rows[0];
+      });
+
+      return sendSuccess(res, { pandit: updated });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// ======================== PAYMENTS & WALLETS ========================
+router.get('/payments', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const { page, limit, offset } = parsePagination(req.query);
+    const status = req.query.status ? String(req.query.status).trim() : '';
+    const q = req.query.q ? String(req.query.q).trim() : '';
+
+    const where = [];
+    const params = [];
+    let idx = 1;
+    if (status) {
+      where.push(`tx.status = $${idx++}`);
+      params.push(status);
+    }
+    if (q) {
+      where.push(
+        `(tx.provider_order_id ILIKE $${idx} OR COALESCE(tx.provider_payment_id, '') ILIKE $${idx} OR COALESCE(tx.customer_email, '') ILIKE $${idx} OR COALESCE(tx.customer_name, '') ILIKE $${idx})`
+      );
+      params.push(`%${q}%`);
+      idx += 1;
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+    const baseSql = `
+      SELECT p.id, 'order' AS source, p.order_id AS ref_id, p.provider_order_id, p.provider_payment_id,
+             p.amount_paise, p.payment_method, p.status, p.failure_reason, p.created_at,
+             u.id AS customer_id, u.name AS customer_name, u.email::text AS customer_email, u.phone AS customer_phone,
+             'Store / Plan Order' AS description
+      FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      JOIN users u ON u.id = o.user_id
+      UNION ALL
+      SELECT cp.id, 'credit_' || cp.kind AS source, cp.id AS ref_id, cp.provider_order_id, cp.provider_payment_id,
+             cp.amount_paise, cp.payment_method, cp.status, cp.failure_reason, cp.created_at,
+             u.id AS customer_id, u.name AS customer_name, u.email::text AS customer_email, u.phone AS customer_phone,
+             (cp.quantity || ' ' || cp.kind || ' credit(s)') AS description
+      FROM credit_purchases cp
+      JOIN users u ON u.id = cp.user_id
+    `;
+
+    const [countRes, listRes] = await Promise.all([
+      pool.query(`SELECT count(*)::int AS total FROM (${baseSql}) tx ${whereSql}`, params),
+      pool.query(
+        `SELECT * FROM (${baseSql}) tx ${whereSql} ORDER BY tx.created_at DESC LIMIT $${idx++} OFFSET $${idx++}`,
+        [...params, limit, offset]
+      ),
+    ]);
+
+    return sendSuccess(
+      res,
+      { payments: listRes.rows.map((r) => ({ ...r, amount_paise: Number(r.amount_paise) })) },
+      buildMeta(page, limit, countRes.rows[0].total)
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/wallets', requireRole('admin', 'staff'), async (req, res, next) => {
+  try {
+    const { page, limit, offset } = parsePagination(req.query);
+    const q = req.query.q ? String(req.query.q).trim() : '';
+    const where = [`status <> 'deleted'`];
+    const params = [];
+    let idx = 1;
+    if (q) {
+      where.push(`(name ILIKE $${idx} OR email::text ILIKE $${idx} OR phone ILIKE $${idx})`);
+      params.push(`%${q}%`);
+      idx += 1;
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`;
+
+    const [countRes, usersRes, txRes] = await Promise.all([
+      pool.query(`SELECT count(*)::int AS total FROM users ${whereSql}`, params),
+      pool.query(
+        `SELECT id, name, email::text AS email, phone, role, token_balance, paid_question_credits, paid_kundli_credits
+         FROM users ${whereSql}
+         ORDER BY token_balance DESC, created_at DESC
+         LIMIT $${idx++} OFFSET $${idx++}`,
+        [...params, limit, offset]
+      ),
+      pool.query(
+        `SELECT twt.*, u.name AS user_name, u.email::text AS user_email
+         FROM token_wallet_transactions twt
+         JOIN users u ON u.id = twt.user_id
+         ORDER BY twt.created_at DESC
+         LIMIT 50`
+      ),
+    ]);
+
+    return sendSuccess(
+      res,
+      {
+        tokensPerCoin: TOKENS_PER_COIN,
+        wallets: usersRes.rows.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone,
+          role: u.role,
+          tokenBalance: Number(u.token_balance || 0),
+          coinBalance: tokensToCoins(u.token_balance || 0),
+          paidQuestionCredits: Number(u.paid_question_credits || 0),
+          paidKundliCredits: Number(u.paid_kundli_credits || 0),
+        })),
+        recentTransactions: txRes.rows,
+      },
+      buildMeta(page, limit, countRes.rows[0].total)
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post(
+  '/wallets/:id/adjust',
+  requireRole('admin'),
+  validate({ params: idParam, body: schema.walletAdjustSchema }),
+  async (req, res, next) => {
+    try {
+      const targetUserId = req.params.id;
+      const { type, tokens, reason } = req.body;
+
+      const result = await withTransaction(async (client) => {
+        const fn = type === 'credit' ? creditTokensInTx : debitTokensInTx;
+        const adj = await fn(client, {
+          userId: targetUserId,
+          tokens,
+          reason: `Admin adjustment: ${reason}`,
+          referenceId: `admin:${req.user.id}`,
+        });
+
+        await writeAuditLog(client, {
+          actorId: req.user.id,
+          action: `admin.wallet_${type}`,
+          entity: 'wallet',
+          entityId: targetUserId,
+          diff: { type, tokens, coins: tokensToCoins(tokens), reason, balanceAfter: adj.balanceAfter },
+        });
+
+        await createNotification(client, {
+          userId: targetUserId,
+          type: 'wallet',
+          title: type === 'credit' ? 'Tokens credited' : 'Tokens adjusted',
+          message: `${type === 'credit' ? '+' : '-'}${tokens} tokens (${tokensToCoins(tokens)} coins). Reason: ${reason}`,
+          link: '/account/referrals',
+        });
+
+        return adj;
+      });
+
+      return sendSuccess(res, result);
     } catch (err) {
       return next(err);
     }
@@ -524,12 +1155,28 @@ router.get('/bookings', requireRole('admin', 'staff'), async (_req, res, next) =
 
 router.get('/subscriptions', requireRole('admin', 'staff'), async (_req, res, next) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT s.*, u.name AS customer_name, p.name AS plan_name
-       FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN plans p ON p.id = s.plan_id
-       ORDER BY s.created_at DESC LIMIT 100`
-    );
-    return sendSuccess(res, { subscriptions: rows });
+    const [listRes, revRes] = await Promise.all([
+      pool.query(
+        `SELECT s.*, u.name AS customer_name, u.email::text AS customer_email, p.name AS plan_name, p.price_paise
+         FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN plans p ON p.id = s.plan_id
+         ORDER BY s.created_at DESC LIMIT 200`
+      ),
+      pool.query(
+        `SELECT
+           count(*) FILTER (WHERE s.status = 'active' AND s.ends_at > now())::int AS active_count,
+           count(*) FILTER (WHERE s.status = 'expired' OR s.ends_at <= now())::int AS expired_count,
+           COALESCE(sum(p.price_paise), 0)::bigint AS total_revenue_paise
+         FROM subscriptions s JOIN plans p ON p.id = s.plan_id`
+      ),
+    ]);
+    return sendSuccess(res, {
+      subscriptions: listRes.rows,
+      summary: {
+        activeCount: revRes.rows[0].active_count,
+        expiredCount: revRes.rows[0].expired_count,
+        totalRevenuePaise: Number(revRes.rows[0].total_revenue_paise),
+      },
+    });
   } catch (err) {
     return next(err);
   }
@@ -572,17 +1219,71 @@ router.put('/settings/:key', requireRole('admin'), validate({ params: slugKeyPar
 router.get('/consultations', requireRole('admin', 'staff'), async (req, res, next) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
-    const { rows } = await pool.query(
-      `SELECT k.id, k.user_id, k.person_name, k.rashi, k.nakshatra, k.provider, k.is_sample, k.created_at,
-              (SELECT count(*)::int FROM messages m WHERE m.kundli_id = k.id) AS message_count
-       FROM kundlis k ORDER BY k.created_at DESC LIMIT $1 OFFSET $2`,
-      [limit, offset]
+    const status = req.query.status ? String(req.query.status).trim() : '';
+    const dispute = req.query.dispute ? String(req.query.dispute).trim() : '';
+    const where = [];
+    const params = [];
+    let idx = 1;
+    if (status) {
+      where.push(`c.status = $${idx++}`);
+      params.push(status);
+    }
+    if (dispute) {
+      where.push(`c.dispute_status = $${idx++}`);
+      params.push(dispute);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [countRes, listRes] = await Promise.all([
+      pool.query(`SELECT count(*)::int AS total FROM consultations c ${whereSql}`, params),
+      pool.query(
+        `SELECT c.*, u.name AS customer_name, u.email::text AS customer_email,
+                pu.name AS pandit_name, pu.email::text AS pandit_email
+         FROM consultations c
+         JOIN users u ON u.id = c.user_id
+         JOIN users pu ON pu.id = c.pandit_id
+         ${whereSql}
+         ORDER BY c.created_at DESC
+         LIMIT $${idx++} OFFSET $${idx++}`,
+        [...params, limit, offset]
+      ),
+    ]);
+    return sendSuccess(
+      res,
+      { consultations: listRes.rows },
+      buildMeta(page, limit, countRes.rows[0].total)
     );
-    return sendSuccess(res, { consultations: rows });
   } catch (err) {
     return next(err);
   }
 });
+
+router.patch(
+  '/consultations/:id/dispute',
+  requireRole('admin', 'staff'),
+  validate({ params: idParam, body: schema.disputeUpdateSchema }),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `UPDATE consultations
+         SET dispute_status = $2, dispute_notes = COALESCE($3, dispute_notes)
+         WHERE id = $1
+         RETURNING *`,
+        [req.params.id, req.body.disputeStatus, req.body.disputeNotes ?? null]
+      );
+      if (!rows[0]) throw notFound('CONSULTATION_NOT_FOUND', 'Consultation not found.');
+      await writeAuditLog(pool, {
+        actorId: req.user.id,
+        action: 'admin.update_consultation_dispute',
+        entity: 'consultation',
+        entityId: req.params.id,
+        diff: { disputeStatus: req.body.disputeStatus, notes: req.body.disputeNotes || null },
+      });
+      return sendSuccess(res, { consultation: rows[0] });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 router.get('/referrals', requireRole('admin', 'staff'), async (_req, res, next) => {
   try {

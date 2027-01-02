@@ -8,6 +8,7 @@ const { sendSuccess, sendCreated } = require('../../utils/response');
 const { badRequest, notFound } = require('../../utils/errors');
 const razorpay = require('../../integrations/razorpay');
 const { creditTokensInTx } = require('../wallet/tokens.routes');
+const { createNotification } = require('../notifications/notifications.routes');
 
 const router = express.Router();
 
@@ -130,6 +131,14 @@ router.post(
             referenceId: purchase.id,
           });
         }
+
+        await createNotification(client, {
+          userId: req.user.id,
+          type: 'payment',
+          title: purchase.kind === 'question' ? 'Question credit unlocked' : 'Kundli credit unlocked',
+          message: `Your payment of ₹${(Number(purchase.amount_paise) / 100).toFixed(0)} was verified.${bonusTokens > 0 ? ` +${bonusTokens} bonus tokens credited.` : ''}`,
+          link: '/account/chat',
+        });
 
         return {
           alreadyCaptured: false,

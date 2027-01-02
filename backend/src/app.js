@@ -25,6 +25,7 @@ const creditsRoutes = require('./modules/credits/credits.routes');
 const panditRoutes = require('./modules/pandit/pandit.routes');
 const { router: kundliRoutes } = require('./modules/kundli/kundli.routes');
 const chatRoutes = require('./modules/chat/chat.routes');
+const { router: notificationsRoutes } = require('./modules/notifications/notifications.routes');
 
 const logger = pino({
   level: env.NODE_ENV === 'test' ? 'silent' : env.isProd ? 'info' : 'debug',
@@ -127,6 +128,7 @@ apiV1.use('/', creditsRoutes);
 apiV1.use('/', panditRoutes);
 apiV1.use('/', kundliRoutes);
 apiV1.use('/', chatRoutes);
+apiV1.use('/', notificationsRoutes);
 
 app.use('/api/v1', apiV1);
 

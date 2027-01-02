@@ -7,6 +7,8 @@ const { sendSuccess } = require('../../utils/response');
 const { badRequest, notFound, unauthorized } = require('../../utils/errors');
 const razorpay = require('../../integrations/razorpay');
 const { fulfilOrderInTx, restoreOrderStockAndWallet } = require('../orders/orders.service');
+const { creditTokensInTx } = require('../wallet/tokens.routes');
+const { createNotification } = require('../notifications/notifications.routes');
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(5),
@@ -93,16 +95,69 @@ async function razorpayWebhookHandler(req, res, next) {
           [entity.order_id]
         );
         if (payRes.rows[0]) {
+          await client.query(
+            `UPDATE payments SET payment_method = COALESCE($2, payment_method) WHERE id = $1`,
+            [payRes.rows[0].id, entity.method || null]
+          );
           await fulfilOrderInTx(client, payRes.rows[0].order_id, {
             providerPaymentId: entity.id,
             amountPaise: entity.amount,
           });
+        } else {
+          // Check credit_purchases (₹20 extra questions / ₹49 extra Kundlis)
+          const credRes = await client.query(
+            'SELECT * FROM credit_purchases WHERE provider_order_id = $1 LIMIT 1 FOR UPDATE',
+            [entity.order_id]
+          );
+          const cp = credRes.rows[0];
+          if (cp && cp.status !== 'captured') {
+            await client.query(
+              `UPDATE credit_purchases
+               SET status = 'captured',
+                   provider_payment_id = COALESCE(provider_payment_id, $2),
+                   payment_method = COALESCE($3, payment_method)
+               WHERE id = $1`,
+              [cp.id, entity.id, entity.method || null]
+            );
+            const col = cp.kind === 'question' ? 'paid_question_credits' : 'paid_kundli_credits';
+            await client.query(
+              `UPDATE users SET ${col} = ${col} + $2 WHERE id = $1`,
+              [cp.user_id, cp.quantity]
+            );
+            const bonusTokens = Math.floor(Number(cp.amount_paise) / 100);
+            if (bonusTokens > 0) {
+              await creditTokensInTx(client, {
+                userId: cp.user_id,
+                tokens: bonusTokens,
+                reason: `Reward for purchasing ${cp.quantity} ${cp.kind} credit(s)`,
+                referenceId: cp.id,
+              });
+            }
+            await createNotification(client, {
+              userId: cp.user_id,
+              type: 'payment',
+              title: cp.kind === 'question' ? 'Question credit unlocked' : 'Kundli credit unlocked',
+              message: `Payment confirmed for ${cp.quantity} ${cp.kind} credit(s).${bonusTokens > 0 ? ` +${bonusTokens} bonus tokens added.` : ''}`,
+              link: '/account/chat',
+            });
+          }
         }
       } else if (eventType === 'payment.failed' && entity?.order_id) {
         await client.query(
-          `UPDATE payments SET status = 'failed', provider_payment_id = COALESCE(provider_payment_id, $2)
+          `UPDATE payments
+           SET status = 'failed',
+               provider_payment_id = COALESCE(provider_payment_id, $2),
+               failure_reason = COALESCE($3, failure_reason)
            WHERE provider_order_id = $1 AND status = 'created'`,
-          [entity.order_id, entity.id || null]
+          [entity.order_id, entity.id || null, entity.error_description || null]
+        );
+        await client.query(
+          `UPDATE credit_purchases
+           SET status = 'failed',
+               provider_payment_id = COALESCE(provider_payment_id, $2),
+               failure_reason = COALESCE($3, failure_reason)
+           WHERE provider_order_id = $1 AND status = 'created'`,
+          [entity.order_id, entity.id || null, entity.error_description || null]
         );
       } else if (eventType === 'refund.processed' && entity?.order_id) {
         const payRes = await client.query(

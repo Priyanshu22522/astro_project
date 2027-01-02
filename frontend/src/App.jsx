@@ -13,6 +13,7 @@ import PanditRegisterPage from './pages/public/PanditRegisterPage';
 import ShopPage from './pages/public/ShopPage';
 import ProductDetailPage from './pages/public/ProductDetailPage';
 import PlansPage from './pages/public/PlansPage';
+import AstrologersPage from './pages/public/AstrologersPage';
 
 import PanditLayout from './layouts/PanditLayout';
 import {
@@ -35,7 +36,16 @@ import {
 } from './pages/account/PlaceholderPages';
 
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
+const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'));
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AdminPanditsPage = lazy(() => import('./pages/admin/AdminPanditsPage'));
+const AdminPaymentsPage = lazy(() => import('./pages/admin/AdminPaymentsPage'));
+const AdminSubscriptionsPage = lazy(() => import('./pages/admin/AdminSubscriptionsPage'));
+const AdminWalletsPage = lazy(() => import('./pages/admin/AdminWalletsPage'));
+const AdminConsultationsPage = lazy(() => import('./pages/admin/AdminConsultationsPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage'));
+const AdminActivityLogsPage = lazy(() => import('./pages/admin/AdminActivityLogsPage'));
 
 export default function App() {
   return (
@@ -50,6 +60,7 @@ export default function App() {
         <Route path="shop" element={<ShopPage />} />
         <Route path="shop/:slug" element={<ProductDetailPage />} />
         <Route path="plans" element={<PlansPage />} />
+        <Route path="astrologers" element={<AstrologersPage />} />
         <Route path="cart" element={<CheckoutPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="wishlist" element={<WishlistPage />} />
@@ -97,24 +108,35 @@ export default function App() {
         />
       </Route>
 
+      {/* Dedicated Admin Login (public, role-verified server-side) */}
+      <Route
+        path="/admin/login"
+        element={
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#0c0e13]"><Spinner label="Loading admin login…" /></div>}>
+            <AdminLoginPage />
+          </Suspense>
+        }
+      />
+
       {/* Lazy-loaded Admin routes */}
       <Route element={<ProtectedRoute roles={['admin', 'staff']} />}>
         <Route
           path="/admin"
           element={
-            <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#111318]"><Spinner label="Loading admin console…" /></div>}>
+            <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#0f1116]"><Spinner label="Loading admin console…" /></div>}>
               <AdminLayout />
             </Suspense>
           }
         >
-          <Route
-            index
-            element={
-              <Suspense fallback={<Spinner label="Loading users…" />}>
-                <AdminUsersPage />
-              </Suspense>
-            }
-          />
+          <Route index element={<Suspense fallback={<Spinner />}><AdminOverviewPage /></Suspense>} />
+          <Route path="users" element={<Suspense fallback={<Spinner />}><AdminUsersPage /></Suspense>} />
+          <Route path="pandits" element={<Suspense fallback={<Spinner />}><AdminPanditsPage /></Suspense>} />
+          <Route path="payments" element={<Suspense fallback={<Spinner />}><AdminPaymentsPage /></Suspense>} />
+          <Route path="subscriptions" element={<Suspense fallback={<Spinner />}><AdminSubscriptionsPage /></Suspense>} />
+          <Route path="wallets" element={<Suspense fallback={<Spinner />}><AdminWalletsPage /></Suspense>} />
+          <Route path="consultations" element={<Suspense fallback={<Spinner />}><AdminConsultationsPage /></Suspense>} />
+          <Route path="analytics" element={<Suspense fallback={<Spinner />}><AdminAnalyticsPage /></Suspense>} />
+          <Route path="logs" element={<Suspense fallback={<Spinner />}><AdminActivityLogsPage /></Suspense>} />
         </Route>
       </Route>
     </Routes>

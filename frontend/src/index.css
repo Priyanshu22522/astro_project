@@ -249,3 +249,19 @@ body {
     animation: none;
   }
 }
+
+/* Light / Warm Cream theme overrides when toggled via navbar */
+:root[data-theme="light"] {
+  --bg: #fdfaf2;
+  --bg-soft: #f7f1e1;
+  --panel: #ffffff;
+  --ivory: #1f1a12;
+  --muted: #5d5342;
+  background: #fdfaf2;
+  color: #1f1a12;
+}
+
+:root[data-theme="light"] body {
+  background: #fdfaf2;
+  color: #1f1a12;
+}

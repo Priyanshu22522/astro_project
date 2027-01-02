@@ -3,7 +3,14 @@ import { api } from './client';
 export const registerPandit = (body) =>
   api.post('/auth/pandit/register', body).then((res) => res.data);
 
-export const listPandits = () => api.get('/pandits').then((res) => res.data);
+export const listPandits = (params) =>
+  api.get('/pandits', { params }).then((res) => res.data);
+
+export const getPanditReviews = (id) =>
+  api.get(`/pandits/${id}/reviews`).then((res) => res.data);
+
+export const submitConsultationReview = (id, body) =>
+  api.post(`/consultations/${id}/review`, body).then((res) => res.data);
 
 export const getPanditDashboard = () =>
   api.get('/pandit/dashboard').then((res) => res.data);

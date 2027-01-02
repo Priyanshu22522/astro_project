@@ -9,6 +9,7 @@ const router = express.Router();
 
 router.post('/register', authLimiter, validate({ body: schema.registerSchema }), controller.register);
 router.post('/login', authLimiter, validate({ body: schema.loginSchema }), controller.login);
+router.post('/admin/login', authLimiter, validate({ body: schema.loginSchema }), controller.adminLogin);
 router.post('/otp/request', otpIpLimiter, validate({ body: schema.otpRequestSchema }), controller.requestOtp);
 router.post('/otp/verify', authLimiter, validate({ body: schema.otpVerifySchema }), controller.verifyOtp);
 router.post('/refresh', authLimiter, validate({ body: schema.refreshSchema }), controller.refresh);

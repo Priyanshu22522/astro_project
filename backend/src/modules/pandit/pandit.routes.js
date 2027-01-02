@@ -17,6 +17,7 @@ const {
 const { normalizeEmail, normalizePhone, formatPublicUser } = require('../../utils/normalize');
 const { emailSchema, phoneSchema, passwordSchema } = require('../auth/auth.schema');
 const authRepo = require('../auth/auth.repository');
+const { createNotification } = require('../notifications/notifications.routes');
 
 const router = express.Router();
 
@@ -30,6 +31,11 @@ const stringListSchema = z
       .filter(Boolean);
   });
 
+const docItemSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  url: z.string().trim().url('Provide a valid document URL').max(500),
+});
+
 const panditRegisterSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required').max(120),
   email: emailSchema,
@@ -37,6 +43,8 @@ const panditRegisterSchema = z.object({
   password: passwordSchema,
   profilePicture: z.string().trim().max(500).optional().nullable(),
   experienceYears: z.coerce.number().int().min(0).max(80).default(0),
+  qualifications: z.string().trim().max(1000).optional().nullable(),
+  verificationDocuments: z.array(docItemSchema).max(10).optional().default([]),
   areasOfExpertise: stringListSchema.default([]),
   languagesKnown: stringListSchema.default([]),
   specializations: stringListSchema.default([]),
@@ -50,6 +58,8 @@ const panditProfilePatchSchema = z.object({
   phone: phoneSchema.optional(),
   profilePicture: z.string().trim().max(500).optional().nullable(),
   experienceYears: z.coerce.number().int().min(0).max(80).optional(),
+  qualifications: z.string().trim().max(1000).optional().nullable(),
+  verificationDocuments: z.array(docItemSchema).max(10).optional(),
   areasOfExpertise: stringListSchema.optional(),
   languagesKnown: stringListSchema.optional(),
   specializations: stringListSchema.optional(),
@@ -62,6 +72,11 @@ const panditProfilePatchSchema = z.object({
       slots: z.array(z.string().trim()).optional(),
     })
     .optional(),
+});
+
+const reviewSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  review: z.string().trim().max(1000).optional().nullable(),
 });
 
 const consultationCreateSchema = z.object({
@@ -91,6 +106,8 @@ function formatPanditRow(row) {
     phone: row.phone,
     profilePicture: row.profile_picture || null,
     experienceYears: Number(row.experience_years || 0),
+    qualifications: row.qualifications || '',
+    verificationDocuments: Array.isArray(row.verification_documents) ? row.verification_documents : [],
     areasOfExpertise: row.areas_of_expertise || [],
     languagesKnown: row.languages_known || [],
     specializations: row.specializations || [],
@@ -100,8 +117,14 @@ function formatPanditRow(row) {
     availability: row.availability || { days: [], slots: [] },
     isAvailable: Boolean(row.is_available),
     isVerified: Boolean(row.is_verified),
+    verificationStatus: row.verification_status || (row.is_verified ? 'approved' : 'pending'),
+    rejectionReason: row.rejection_reason || null,
+    docsRequested: Boolean(row.docs_requested),
+    docsRequestNote: row.docs_request_note || null,
+    verifiedAt: row.verified_at || null,
     ratingAvg: Number(row.rating_avg || 0),
     ratingCount: Number(row.rating_count || 0),
+    completedConsultations: row.completed_consultations != null ? Number(row.completed_consultations) : undefined,
   };
 }
 
@@ -137,15 +160,18 @@ router.post(
 
         const profileRes = await client.query(
           `INSERT INTO pandit_profiles (
-             user_id, profile_picture, experience_years, areas_of_expertise,
-             languages_known, specializations, bio, consultation_fee_paise
+             user_id, profile_picture, experience_years, qualifications, verification_documents,
+             areas_of_expertise, languages_known, specializations, bio,
+             consultation_fee_paise, verification_status, is_verified
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, 'pending', false)
            RETURNING *`,
           [
             user.id,
             input.profilePicture || null,
             input.experienceYears,
+            input.qualifications || null,
+            JSON.stringify(input.verificationDocuments || []),
             input.areasOfExpertise,
             input.languagesKnown,
             input.specializations,
@@ -153,6 +179,14 @@ router.post(
             feePaise,
           ]
         );
+
+        await createNotification(client, {
+          userId: user.id,
+          type: 'pandit',
+          title: 'Application submitted',
+          message: 'Your Pandit profile is under review by our Admin team. You will be listed publicly once approved.',
+          link: '/pandit',
+        });
 
         const accessToken = signAccessToken(user);
         const rawRefreshToken = generateRefreshToken();
@@ -195,23 +229,84 @@ router.post(
   }
 );
 
-// 2. Public Directory of Pandits
-router.get('/pandits', async (_req, res, next) => {
+// 2. Public Directory of APPROVED Pandits only (with search & filters)
+router.get('/pandits', async (req, res, next) => {
   try {
+    const where = [
+      `u.role = 'pandit'`,
+      `u.status = 'active'`,
+      `pp.verification_status = 'approved'`,
+    ];
+    const params = [];
+    let idx = 1;
+
+    if (req.query.available !== 'false') {
+      where.push(`pp.is_available = true`);
+    }
+    if (req.query.q && String(req.query.q).trim()) {
+      where.push(`(u.name ILIKE $${idx} OR COALESCE(pp.bio, '') ILIKE $${idx})`);
+      params.push(`%${String(req.query.q).trim()}%`);
+      idx += 1;
+    }
+    if (req.query.expertise && String(req.query.expertise).trim()) {
+      where.push(`EXISTS (SELECT 1 FROM unnest(pp.areas_of_expertise) AS ex WHERE ex ILIKE $${idx})`);
+      params.push(`%${String(req.query.expertise).trim()}%`);
+      idx += 1;
+    }
+    if (req.query.language && String(req.query.language).trim()) {
+      where.push(`EXISTS (SELECT 1 FROM unnest(pp.languages_known) AS lg WHERE lg ILIKE $${idx})`);
+      params.push(`%${String(req.query.language).trim()}%`);
+      idx += 1;
+    }
+    if (req.query.minExp != null && req.query.minExp !== '') {
+      where.push(`pp.experience_years >= $${idx++}`);
+      params.push(Number(req.query.minExp) || 0);
+    }
+    if (req.query.maxFee != null && req.query.maxFee !== '') {
+      where.push(`pp.consultation_fee_paise <= $${idx++}`);
+      params.push(Math.round((Number(req.query.maxFee) || 0) * 100));
+    }
+    if (req.query.minRating != null && req.query.minRating !== '') {
+      where.push(`pp.rating_avg >= $${idx++}`);
+      params.push(Number(req.query.minRating) || 0);
+    }
+
     const { rows } = await pool.query(
-      `SELECT pp.*, u.name, u.status
+      `SELECT pp.*, u.name, u.status,
+              (SELECT count(*)::int FROM consultations c WHERE c.pandit_id = pp.user_id AND c.status = 'completed') AS completed_consultations
        FROM pandit_profiles pp
        JOIN users u ON u.id = pp.user_id
-       WHERE u.role = 'pandit' AND u.status = 'active' AND pp.is_available = true
-       ORDER BY pp.is_verified DESC, pp.rating_avg DESC, pp.experience_years DESC`
+       WHERE ${where.join(' AND ')}
+       ORDER BY pp.rating_avg DESC, pp.experience_years DESC, u.name ASC`,
+      params
     );
     return sendSuccess(res, {
       pandits: rows.map((r) => ({
         ...formatPanditRow(r),
         email: undefined,
         phone: undefined,
+        verificationDocuments: undefined,
+        adminNotes: undefined,
       })),
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Public verified reviews for a specific approved Pandit
+router.get('/pandits/:id/reviews', async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT c.id, c.rating, c.review, c.reviewed_at, c.topic, u.name AS customer_name
+       FROM consultations c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.pandit_id = $1 AND c.status = 'completed' AND c.rating IS NOT NULL
+       ORDER BY c.reviewed_at DESC NULLS LAST, c.updated_at DESC
+       LIMIT 50`,
+      [req.params.id]
+    );
+    return sendSuccess(res, { reviews: rows });
   } catch (err) {
     return next(err);
   }
@@ -325,6 +420,14 @@ router.patch(
           pSets.push(`experience_years = $${pIdx++}`);
           pVals.push(b.experienceYears);
         }
+        if (b.qualifications !== undefined) {
+          pSets.push(`qualifications = $${pIdx++}`);
+          pVals.push(b.qualifications || null);
+        }
+        if (b.verificationDocuments !== undefined) {
+          pSets.push(`verification_documents = $${pIdx++}::jsonb`);
+          pVals.push(JSON.stringify(b.verificationDocuments));
+        }
         if (b.areasOfExpertise !== undefined) {
           pSets.push(`areas_of_expertise = $${pIdx++}`);
           pVals.push(b.areasOfExpertise);
@@ -417,6 +520,13 @@ router.patch(
         [req.params.id, req.user.id, status, panditNotes ?? null]
       );
       if (!rows[0]) throw notFound('CONSULTATION_NOT_FOUND', 'Consultation request not found.');
+      await createNotification(pool, {
+        userId: rows[0].user_id,
+        type: 'consultation',
+        title: `Consultation ${status}`,
+        message: `Your consultation "${rows[0].topic}" was marked ${status} by your Pandit.`,
+        link: '/account/bookings',
+      }).catch(() => {});
       return sendSuccess(res, { consultation: rows[0] });
     } catch (err) {
       return next(err);
@@ -516,10 +626,11 @@ router.post(
         `SELECT pp.consultation_fee_paise
          FROM pandit_profiles pp
          JOIN users u ON u.id = pp.user_id
-         WHERE pp.user_id = $1 AND u.role = 'pandit' AND pp.is_available = true`,
+         WHERE pp.user_id = $1 AND u.role = 'pandit' AND u.status = 'active'
+           AND pp.verification_status = 'approved' AND pp.is_available = true`,
         [req.body.panditId]
       );
-      if (!pRes.rows[0]) throw notFound('PANDIT_NOT_FOUND', 'Selected Pandit is not available.');
+      if (!pRes.rows[0]) throw notFound('PANDIT_NOT_FOUND', 'Selected Pandit is not approved or available.');
 
       const { rows } = await pool.query(
         `INSERT INTO consultations (user_id, pandit_id, kundli_id, topic, notes, preferred_date, fee_paise)
@@ -535,6 +646,13 @@ router.post(
           pRes.rows[0].consultation_fee_paise,
         ]
       );
+      await createNotification(pool, {
+        userId: req.body.panditId,
+        type: 'consultation',
+        title: 'New consultation request',
+        message: `A customer requested a consultation on "${req.body.topic}".`,
+        link: '/pandit/consultations',
+      }).catch(() => {});
       return sendCreated(res, { consultation: rows[0] });
     } catch (err) {
       return next(err);
@@ -545,7 +663,7 @@ router.post(
 router.get('/consultations/me', requireAuth, requireRole('customer'), async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT c.*, u.name AS pandit_name, pp.specializations, pp.experience_years
+      `SELECT c.*, u.name AS pandit_name, pp.specializations, pp.experience_years, pp.profile_picture
        FROM consultations c
        JOIN users u ON u.id = c.pandit_id
        LEFT JOIN pandit_profiles pp ON pp.user_id = c.pandit_id
@@ -558,5 +676,57 @@ router.get('/consultations/me', requireAuth, requireRole('customer'), async (req
     return next(err);
   }
 });
+
+// Submit a verified review after a completed consultation (no duplicate reviews)
+router.post(
+  '/consultations/:id/review',
+  requireAuth,
+  requireRole('customer'),
+  validate({ body: reviewSchema }),
+  async (req, res, next) => {
+    try {
+      const updated = await withTransaction(async (client) => {
+        const cRes = await client.query(
+          `SELECT * FROM consultations WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+          [req.params.id, req.user.id]
+        );
+        const c = cRes.rows[0];
+        if (!c) throw notFound('CONSULTATION_NOT_FOUND', 'Consultation not found.');
+        if (c.status !== 'completed') {
+          throw badRequest('CONSULTATION_NOT_COMPLETED', 'You can only review completed consultations.');
+        }
+        if (c.rating != null) {
+          throw conflict('ALREADY_REVIEWED', 'You have already submitted a review for this consultation.');
+        }
+
+        const updRes = await client.query(
+          `UPDATE consultations
+           SET rating = $2, review = $3, reviewed_at = now()
+           WHERE id = $1
+           RETURNING *`,
+          [c.id, req.body.rating, req.body.review || null]
+        );
+
+        await client.query(
+          `UPDATE pandit_profiles pp
+           SET rating_avg = COALESCE(agg.avg_rating, 0),
+               rating_count = COALESCE(agg.cnt, 0)
+           FROM (
+             SELECT ROUND(AVG(rating)::numeric, 2) AS avg_rating, count(*)::int AS cnt
+             FROM consultations
+             WHERE pandit_id = $1 AND status = 'completed' AND rating IS NOT NULL
+           ) agg
+           WHERE pp.user_id = $1`,
+          [c.pandit_id]
+        );
+
+        return updRes.rows[0];
+      });
+      return sendSuccess(res, { consultation: updated });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 module.exports = router;

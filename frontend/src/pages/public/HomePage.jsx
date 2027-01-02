@@ -11,6 +11,8 @@ import { formatInr } from '../../utils/format';
 import { savePendingBirthProfile } from '../../utils/pendingBirthProfile';
 import BirthProfileForm from '../../components/shared/BirthProfileForm';
 import { CosmicWheel, DecorativeDiamondChart } from '../../components/shared/CelestialCharts';
+import TopAstrologersSection from '../../components/shared/TopAstrologersSection';
+import { ShieldCheck, Star, Clock, MessageSquare } from 'lucide-react';
 
 export default function HomePage() {
   const { isAuthenticated, birthProfile, setBirthProfile, user } = useAuth();
@@ -129,6 +131,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* TALK TO INDIA'S TOP RATED ASTROLOGERS */}
+      <TopAstrologersSection />
 
       {/* TRADITIONS */}
       <section id="traditions" className="max-w-[1160px] mx-auto px-6 py-24">
@@ -371,6 +376,60 @@ export default function HomePage() {
               </article>
             );
           })}
+        </div>
+      </section>
+
+      {/* WHY CHOOSE & HOW IT WORKS */}
+      <section id="how-it-works" className="max-w-[1160px] mx-auto px-6 py-20 space-y-16">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+          {[
+            { icon: ShieldCheck, title: 'Admin-Verified Pandits', desc: 'Every live astrologer clears qualification and document verification before listing.' },
+            { icon: Clock, title: 'Instant AI Guidance', desc: '2 free AI questions on signup, then ₹20 per question or unlimited membership plans.' },
+            { icon: MessageSquare, title: '10+ Indian Languages', desc: 'Read and navigate comfortably across Hindi, Bengali, Marathi, Telugu, Tamil & more.' },
+            { icon: Star, title: 'Secure Payments', desc: 'Verified Razorpay checkout and webhook reconciliation for every transaction.' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="rounded-2xl border border-[#dbbc8230] bg-[#16181f] p-6 space-y-3">
+                <div className="h-10 w-10 rounded-full border border-[#d3ac6955] bg-[#d3ac6918] flex items-center justify-center text-[#efd18e]">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="font-serif-display text-xl text-[#f0ece4]">{item.title}</h3>
+                <p className="text-xs text-[#b0b2b9] leading-relaxed">{item.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Testimonials */}
+        <div className="space-y-8">
+          <div className="text-center max-w-xl mx-auto space-y-2">
+            <p className="eyebrow justify-center">
+              <span className="eyebrow-line" /> Voices from our circle
+            </p>
+            <h2 className="font-serif-display text-4xl text-[#f0ece4]">
+              Trusted by <em className="italic text-[#efd18e]">seekers across India.</em>
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              { name: 'Meera Nair', city: 'Kochi', quote: 'The calm presentation and Hindi/Malayalam language support made reading my chart effortless.' },
+              { name: 'Vikramaditya Rao', city: 'Hyderabad', quote: 'Clean Kundli breakdown, zero clutter, and the AI companion answered my career questions thoughtfully.' },
+              { name: 'Sneha Kulkarni', city: 'Pune', quote: 'Loved how transparent the free limits and wallet tokens are — no pushy popups or confusion.' },
+            ].map((rev) => (
+              <blockquote key={rev.name} className="rounded-2xl border border-[#dbbc822b] bg-[#151821] p-6 space-y-4">
+                <div className="flex gap-1 text-[#efd18e]">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-[#efd18e]" />
+                  ))}
+                </div>
+                <p className="text-sm text-[#e0dcd2] leading-relaxed">“{rev.quote}”</p>
+                <footer className="text-xs text-[#88837a]">
+                  <span className="text-[#efd18e] font-medium">{rev.name}</span> · {rev.city}
+                </footer>
+              </blockquote>
+            ))}
+          </div>
         </div>
       </section>
 
