@@ -241,6 +241,13 @@ export default function RegisterPage() {
             {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </button>
         </form>
+
+        <p className="text-center text-xs text-[#88837a] pt-2 border-t border-[#dbbc8224]">
+          Are you a Vedic Pandit or Astrologer?{' '}
+          <Link to="/pandit/register" className="text-[#efd18e] hover:underline">
+            Register as a Pandit
+          </Link>
+        </p>
       </div>
     </div>
   );

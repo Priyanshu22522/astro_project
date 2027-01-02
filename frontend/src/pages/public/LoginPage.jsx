@@ -349,6 +349,13 @@ export default function LoginPage() {
             </button>
           </form>
         )}
+
+        <p className="text-center text-xs text-[#88837a] pt-2 border-t border-[#dbbc8224]">
+          Are you a Vedic Pandit or Astrologer?{' '}
+          <Link to="/pandit/register" className="text-[#efd18e] hover:underline">
+            Register as a Pandit
+          </Link>
+        </p>
       </div>
     </div>
   );

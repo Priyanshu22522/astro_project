@@ -223,6 +223,7 @@ export default function PublicLayout() {
               <h4 className="text-[11px] uppercase tracking-[0.16em] text-[#efd18e] mb-3">{t('footer.account')}</h4>
               <Link to="/login" className="block hover:text-[#efd18e]">{t('nav.signin')}</Link>
               <Link to="/register" className="block hover:text-[#efd18e]">{t('footer.createAccount')}</Link>
+              <Link to="/pandit/register" className="block hover:text-[#efd18e]">{t('authChoice.panditLink')}</Link>
               <Link to="/account" className="block hover:text-[#efd18e]">{t('footer.dashboard')}</Link>
               <button
                 type="button"
