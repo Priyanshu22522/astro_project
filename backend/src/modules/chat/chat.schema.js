@@ -59,7 +59,7 @@ const sendMessageSchema = z.object({
     .trim()
     .min(1, 'Please enter a question')
     .max(1000, 'Keep each question under 1,000 characters'),
-  language: z.enum(['en', 'hi', 'sa']).optional().default('en'),
+  language: z.enum(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml']).optional().default('en'),
   clientMessageId: z.string().uuid('Invalid clientMessageId format').optional(),
 });
 

@@ -10,7 +10,7 @@ ALTER TABLE users
 
 ALTER TABLE users
   ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en'
-    CHECK (language IN ('en', 'hi', 'sa')),
+    CHECK (language IN ('en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml')),
   ADD COLUMN IF NOT EXISTS paid_question_credits int NOT NULL DEFAULT 0
     CHECK (paid_question_credits >= 0),
   ADD COLUMN IF NOT EXISTS paid_kundli_credits int NOT NULL DEFAULT 0

@@ -11,6 +11,15 @@ const LANGUAGE_INSTRUCTIONS = {
   en: 'Respond in clear, calm English.',
   hi: 'Respond strictly in natural, respectful Hindi (हिन्दी) using Devanagari script.',
   sa: 'Respond strictly in graceful, clear, simple Sanskrit (संस्कृतम्) using Devanagari script.',
+  bn: 'Respond strictly in natural, respectful Bengali (বাংলা) using Bengali script.',
+  mr: 'Respond strictly in natural, respectful Marathi (मराठी) using Devanagari script.',
+  te: 'Respond strictly in natural, respectful Telugu (తెలుగు) using Telugu script.',
+  ta: 'Respond strictly in natural, respectful Tamil (தமிழ்) using Tamil script.',
+  gu: 'Respond strictly in natural, respectful Gujarati (ગુજરાતી) using Gujarati script.',
+  ur: 'Respond strictly in natural, respectful Urdu (اردو) using Urdu script.',
+  kn: 'Respond strictly in natural, respectful Kannada (ಕನ್ನಡ) using Kannada script.',
+  or: 'Respond strictly in natural, respectful Odia (ଓଡ଼ିଆ) using Odia script.',
+  ml: 'Respond strictly in natural, respectful Malayalam (മലയാളം) using Malayalam script.',
 };
 
 function buildSystemPrompt(kundli, language = 'en') {

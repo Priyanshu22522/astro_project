@@ -250,93 +250,157 @@ body {
   }
 }
 
-/* Light / Warm Cream theme overrides when toggled via navbar */
+/* Light / Warm Parchment theme (Vedkosh-inspired default) */
 :root[data-theme="light"] {
-  --bg: #fdfaf2;
-  --bg-soft: #f7f1e1;
+  --bg: #faf7f1;
+  --bg-soft: #f5efe3;
   --panel: #ffffff;
-  --ivory: #1f1a12;
-  --muted: #5d5342;
-  --line: #d8c39266;
-  --line-soft: #d8c3923d;
-  background: #fdfaf2;
-  color: #1f1a12;
+  --gold: #b56b1e;
+  --gold-light: #c9822b;
+  --gold-dark: #945414;
+  --ivory: #1f1c18;
+  --muted: #6e6557;
+  --line: #e4d9c5;
+  --line-soft: #ece3d2;
+  background: #faf7f1;
+  color: #1f1c18;
 }
 
 :root[data-theme="light"] body {
-  background: #fdfaf2;
-  color: #1f1a12;
+  background: #faf7f1;
+  color: #1f1c18;
+}
+
+:root[data-theme="light"] .eyebrow {
+  color: #a9631a;
+}
+
+:root[data-theme="light"] .eyebrow-line {
+  background: #b56b1e;
+}
+
+:root[data-theme="light"] .btn-gold {
+  background: linear-gradient(135deg, #cb832b 0%, #b56b1e 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(181, 107, 30, 0.24);
+}
+
+:root[data-theme="light"] .btn-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px rgba(181, 107, 30, 0.32);
 }
 
 :root[data-theme="light"] .hero-surface {
   background:
-    radial-gradient(at 79% 49%, #f3d78052, transparent 38%),
-    radial-gradient(at 13% 48%, #f8ebc870, transparent 48%),
-    linear-gradient(125deg, #fffdf6 0%, #fff7e0 55%, #f9eed0 100%);
-  border-bottom-color: #e5d5b0;
+    radial-gradient(at 79% 49%, #f5e2ba66, transparent 42%),
+    radial-gradient(at 13% 48%, #f8eed980, transparent 50%),
+    linear-gradient(135deg, #fcfaf5 0%, #f7f1e5 58%, #f2e8d4 100%);
+  border-bottom-color: #e6dac4;
+}
+
+:root[data-theme="light"] .hero-surface::before,
+:root[data-theme="light"] .hero-surface::after {
+  border-color: #d6be9055;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .hero-grain {
+  opacity: 0.22;
 }
 
 :root[data-theme="light"] .consult-banner-surface {
   background:
-    radial-gradient(circle at 50% 45%, #f3d78038, transparent 58%),
-    linear-gradient(180deg, #fffaf0 0%, #f6ecd2 100%);
+    radial-gradient(circle at 50% 45%, #f0d7a240, transparent 58%),
+    linear-gradient(180deg, #faf6ed 0%, #f1e6cf 100%);
+  border-color: #e6dac4;
 }
 
 :root[data-theme="light"] .input-celestial {
   background: #ffffff;
-  border-color: #dfd0ae;
-  color: #1f1a12;
+  border-color: #e2d7c2;
+  color: #1f1c18;
+  border-radius: 10px;
 }
 
 :root[data-theme="light"] .input-celestial::placeholder {
-  color: #93856b;
+  color: #8f8472;
+}
+
+:root[data-theme="light"] .input-celestial:focus {
+  border-color: #b56b1e;
+  box-shadow: 0 0 0 3px rgba(181, 107, 30, 0.14);
 }
 
 :root[data-theme="light"] .btn-outline-gold {
-  border-color: #c79a3b;
-  color: #7c560d;
+  border-color: #c9a66b;
+  color: #8a5114;
+  background: #ffffff;
 }
 
 :root[data-theme="light"] .btn-outline-gold:hover:not(:disabled) {
-  background: #e0b22c;
-  border-color: #e0b22c;
-  color: #1a1409;
+  background: #b56b1e;
+  border-color: #b56b1e;
+  color: #ffffff;
 }
 
+:root[data-theme="light"] [class*="bg-[#0c0e13]"],
+:root[data-theme="light"] [class*="bg-[#0e1014]"],
+:root[data-theme="light"] [class*="bg-[#0f1116]"],
 :root[data-theme="light"] [class*="bg-[#111318]"],
+:root[data-theme="light"] [class*="bg-[#11131a]"],
 :root[data-theme="light"] [class*="bg-[#13151b]"],
-:root[data-theme="light"] [class*="bg-[#14161c]"] {
-  background-color: #fdfaf2;
+:root[data-theme="light"] [class*="bg-[#14161c]"],
+:root[data-theme="light"] [class*="bg-[#14161e]"] {
+  background-color: #faf7f1;
 }
 
 :root[data-theme="light"] [class*="bg-[#15171d]"],
 :root[data-theme="light"] [class*="bg-[#151821]"],
 :root[data-theme="light"] [class*="bg-[#16181f]"],
+:root[data-theme="light"] [class*="bg-[#171920]"],
+:root[data-theme="light"] [class*="bg-[#171a24]"],
 :root[data-theme="light"] [class*="bg-[#181b22]"],
 :root[data-theme="light"] [class*="bg-[#191c24]"],
-:root[data-theme="light"] [class*="bg-[#171a24]"] {
+:root[data-theme="light"] [class*="bg-[#191c25]"],
+:root[data-theme="light"] [class*="bg-[#1e212d]"] {
   background-color: #ffffff;
+  box-shadow: 0 2px 12px rgba(45, 32, 16, 0.04);
 }
 
 :root[data-theme="light"] [class*="text-[#f0ece4]"],
-:root[data-theme="light"] [class*="text-[#e0dcd2]"] {
-  color: #1f1a12;
+:root[data-theme="light"] [class*="text-[#e0dcd2]"],
+:root[data-theme="light"] [class*="text-[#ebe6dc]"],
+:root[data-theme="light"] [class*="text-[#f7f2e8]"] {
+  color: #1f1c18;
 }
 
 :root[data-theme="light"] [class*="text-[#b0b2b9]"],
 :root[data-theme="light"] [class*="text-[#b1aca3]"],
 :root[data-theme="light"] [class*="text-[#d7d1c7]"] {
-  color: #5b4f3b;
+  color: #5c5243;
 }
 
 :root[data-theme="light"] [class*="text-[#88837a]"] {
-  color: #7d6f57;
+  color: #7d7260;
 }
 
-:root[data-theme="light"] [class*="text-[#efd18e]"] {
-  color: #9b6c10;
+:root[data-theme="light"] [class*="text-[#efd18e]"],
+:root[data-theme="light"] [class*="text-[#d3ac69]"] {
+  color: #a9631a;
 }
 
 :root[data-theme="light"] [class*="border-[#dbbc82"] {
-  border-color: #e7d7b4;
+  border-color: #e6dcc8;
+}
+
+:root[data-theme="light"] [class*="bg-[#d3ac691"] {
+  background-color: #f4ead2;
+}
+
+:root[data-theme="light"] [class*="text-[#efa2a0]"] {
+  color: #b43c36;
+}
+
+:root[data-theme="light"] [class*="text-[#9fc59b]"] {
+  color: #2f7245;
 }

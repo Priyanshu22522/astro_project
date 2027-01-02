@@ -7,7 +7,7 @@ import { getAccessToken } from '../api/client';
 import * as usersApi from '../api/users';
 
 const STORAGE_KEY = 'na_language';
-const BACKEND_SUPPORTED = new Set(['en', 'hi', 'sa']);
+const BACKEND_SUPPORTED = new Set(['en', 'hi', 'sa', 'bn', 'mr', 'te', 'ta', 'gu', 'ur', 'kn', 'or', 'ml']);
 
 export const LANGUAGE_OPTIONS = [
   { code: 'en', label: 'EN', native: 'English', name: 'English' },

@@ -54,17 +54,17 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
     expect(c.status).toBe(401);
   });
 
-  test('Initial /usage returns free limits (2 Kundlis, 5 questions)', async () => {
+  test('Initial /usage returns free limits (1 Kundli, 2 questions)', async () => {
     const res = await request(app)
       .get('/api/v1/usage')
       .set('Authorization', `Bearer ${token1}`);
     expect(res.status).toBe(200);
     expect(res.body.data.premium).toBe(false);
-    expect(res.body.data.kundliLeft).toBe(2);
-    expect(res.body.data.questionsLeft).toBe(5);
+    expect(res.body.data.kundliLeft).toBe(1);
+    expect(res.body.data.questionsLeft).toBe(2);
   });
 
-  test('POST /kundli creates, reuses duplicates, and blocks 3rd Kundli with 402', async () => {
+  test('POST /kundli creates, reuses duplicates, and blocks 2nd Kundli with 402', async () => {
     const payload = {
       personName: 'Aarav',
       dob: '1998-05-14',
@@ -93,22 +93,14 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
     expect(dup.body.data.reused).toBe(true);
     expect(dup.body.data.kundli.id).toBe(kundli1Id);
 
-    // 2nd unique Kundli succeeds
+    // 2nd unique Kundli blocked with 402 (1 free Kundli per customer)
     const k2 = await request(app)
       .post('/api/v1/kundli')
       .set('Authorization', `Bearer ${token1}`)
       .send({ personName: 'Meera', dob: '1999-02-10', time: null, place: 'Delhi, India' });
-    expect(k2.status).toBe(201);
-    expect(k2.body.data.kundli.time).toBeNull();
-
-    // 3rd unique Kundli blocked with 402
-    const k3 = await request(app)
-      .post('/api/v1/kundli')
-      .set('Authorization', `Bearer ${token1}`)
-      .send({ personName: 'Rohan', dob: '2000-09-01', time: '10:00', place: 'Mumbai, India' });
-    expect(k3.status).toBe(402);
-    expect(k3.body.error.code).toBe('KUNDLI_LIMIT_REACHED');
-  });
+    expect(k2.status).toBe(402);
+    expect(k2.body.error.code).toBe('KUNDLI_LIMIT_REACHED');
+  }, 30_000);
 
   test('Another user cannot read or chat on User 1 Kundli (404 isolation)', async () => {
     const read = await request(app)
@@ -123,7 +115,7 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
     expect(send.status).toBe(404);
   });
 
-  test('POST /chat enforces 5 free questions, idempotency, and returns 402 on 6th', async () => {
+  test('POST /chat enforces 2 free questions, idempotency, and returns 402 on 3rd', async () => {
     const clientMsgId = crypto.randomUUID();
 
     // Question 1 with clientMessageId
@@ -133,7 +125,7 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
       .send({ kundliId: kundli1Id, message: 'Question 1', clientMessageId: clientMsgId });
     expect(q1.status).toBe(200);
     expect(q1.body.data.reply).toBeTruthy();
-    expect(q1.body.data.usage.questionsLeft).toBe(4);
+    expect(q1.body.data.usage.questionsLeft).toBe(1);
 
     // Retry same clientMessageId -> reused, does NOT deduct quota
     const q1Retry = await request(app)
@@ -142,32 +134,30 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
       .send({ kundliId: kundli1Id, message: 'Question 1', clientMessageId: clientMsgId });
     expect(q1Retry.status).toBe(200);
     expect(q1Retry.body.data.reused).toBe(true);
-    expect(q1Retry.body.data.usage.questionsLeft).toBe(4);
+    expect(q1Retry.body.data.usage.questionsLeft).toBe(1);
 
-    // Questions 2..5
-    for (let i = 2; i <= 5; i += 1) {
-      const res = await request(app)
-        .post('/api/v1/chat')
-        .set('Authorization', `Bearer ${token1}`)
-        .send({ kundliId: kundli1Id, message: `Question ${i}` });
-      expect(res.status).toBe(200);
-      expect(res.body.data.usage.questionsLeft).toBe(5 - i);
-    }
-
-    // Question 6 -> 402
-    const q6 = await request(app)
+    // Question 2
+    const q2 = await request(app)
       .post('/api/v1/chat')
       .set('Authorization', `Bearer ${token1}`)
-      .send({ kundliId: kundli1Id, message: 'Question 6' });
-    expect(q6.status).toBe(402);
-    expect(q6.body.error.code).toBe('QUESTION_LIMIT_REACHED');
+      .send({ kundliId: kundli1Id, message: 'Question 2' });
+    expect(q2.status).toBe(200);
+    expect(q2.body.data.usage.questionsLeft).toBe(0);
 
-    // History contains 10 messages (5 user + 5 assistant)
+    // Question 3 -> 402
+    const q3 = await request(app)
+      .post('/api/v1/chat')
+      .set('Authorization', `Bearer ${token1}`)
+      .send({ kundliId: kundli1Id, message: 'Question 3' });
+    expect(q3.status).toBe(402);
+    expect(q3.body.error.code).toBe('QUESTION_LIMIT_REACHED');
+
+    // History contains 4 messages (2 user + 2 assistant)
     const hist = await request(app)
       .get(`/api/v1/chat/${kundli1Id}`)
       .set('Authorization', `Bearer ${token1}`);
     expect(hist.status).toBe(200);
-    expect(hist.body.data.messages.length).toBe(10);
+    expect(hist.body.data.messages.length).toBe(4);
   }, 30_000);
 
   test('Activating premium lifts Kundli & question limits', async () => {
@@ -176,19 +166,19 @@ describe('Phase 2 & 3: Kundli, Usage Limits & AI Chatbot (Neon PostgreSQL)', () 
       [user1Id]
     );
 
-    const k3 = await request(app)
+    const k2 = await request(app)
       .post('/api/v1/kundli')
       .set('Authorization', `Bearer ${token1}`)
       .send({ personName: 'Rohan', dob: '2000-09-01', time: '10:00', place: 'Mumbai, India' });
-    expect(k3.status).toBe(201);
+    expect(k2.status).toBe(201);
 
-    const q6 = await request(app)
+    const q3 = await request(app)
       .post('/api/v1/chat')
       .set('Authorization', `Bearer ${token1}`)
-      .send({ kundliId: kundli1Id, message: 'Premium Question 6' });
-    expect(q6.status).toBe(200);
-    expect(q6.body.data.usage.premium).toBe(true);
-    expect(q6.body.data.usage.kundliLeft).toBeNull();
-    expect(q6.body.data.usage.questionsLeft).toBeNull();
+      .send({ kundliId: kundli1Id, message: 'Premium Question 3' });
+    expect(q3.status).toBe(200);
+    expect(q3.body.data.usage.premium).toBe(true);
+    expect(q3.body.data.usage.kundliLeft).toBeNull();
+    expect(q3.body.data.usage.questionsLeft).toBeNull();
   }, 30_000);
 });
