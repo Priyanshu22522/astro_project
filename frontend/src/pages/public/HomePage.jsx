@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, Heart, Plus, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useLanguage } from '../../context/LanguageContext';
 import * as usersApi from '../../api/users';
 import { FAQ_ITEMS, MEMBERSHIP_PLANS, REMEDY_PRODUCTS } from '../../data/catalog';
 import { formatInr } from '../../utils/format';
@@ -14,6 +15,7 @@ import { CosmicWheel, DecorativeDiamondChart } from '../../components/shared/Cel
 export default function HomePage() {
   const { isAuthenticated, birthProfile, setBirthProfile, user } = useAuth();
   const { addItem, toggleWishlist, isInWishlist } = useCart();
+  const { t } = useLanguage();
   const { openConsultation } = useOutletContext();
   const [savingBirth, setSavingBirth] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
@@ -22,8 +24,8 @@ export default function HomePage() {
   const handleBirthSubmit = async (payload) => {
     if (!isAuthenticated) {
       savePendingBirthProfile(payload);
-      toast.success('Birth details ready — create your account or sign in to save them to your profile.');
-      navigate('/register');
+      toast.success('Birth details saved temporarily — login or register to view your Kundli.');
+      navigate('/auth-choice');
       return;
     }
 
@@ -56,15 +58,15 @@ export default function HomePage() {
           <div className="lg:col-span-6 space-y-6">
             <p className="eyebrow">
               <span className="eyebrow-line" />
-              Ancient wisdom, for the life you live now
+              {t('home.eyebrow')}
             </p>
             <h1 className="font-serif-display text-5xl sm:text-6xl lg:text-[68px] leading-[1.03] tracking-tight text-[#f0ece4]">
-              Find your light
+              {t('home.title1')}
               <br />
-              in the <em className="italic text-[#efd18e]">stars.</em>
+              {t('home.title2')} <em className="italic text-[#efd18e]">{t('home.title3')}</em>
             </h1>
             <p className="text-base text-[#b0b2b9] leading-relaxed max-w-lg">
-              Your birth chart holds a thousand quiet truths. Save your cosmic blueprint to your account and find a little more meaning in the everyday.
+              {t('home.subtitle')}
             </p>
 
             <div id="kundli" className="pt-2">
@@ -72,8 +74,8 @@ export default function HomePage() {
                 compact
                 heading={
                   isAuthenticated
-                    ? 'Update your saved birth details'
-                    : 'Create your Vedic birth chart'
+                    ? t('home.formHeadingUpdate')
+                    : t('home.formHeading')
                 }
                 initialValues={
                   birthProfile
@@ -84,15 +86,15 @@ export default function HomePage() {
                 }
                 submitLabel={
                   isAuthenticated
-                    ? 'Save birth details to account'
-                    : 'Continue & save birth chart'
+                    ? t('home.saveBirthBtnAuth')
+                    : t('home.saveBirthBtn')
                 }
                 submitting={savingBirth}
                 onSubmit={handleBirthSubmit}
                 note={
                   isAuthenticated
-                    ? 'Saves directly to your Neon PostgreSQL profile.'
-                    : 'Birthplace uses live geocoding · Sign up next to save securely.'
+                    ? 'Saves securely to your personal account.'
+                    : t('home.formNote')
                 }
               />
             </div>

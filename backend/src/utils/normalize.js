@@ -51,6 +51,7 @@ function normalizeBirthProfileInput(input) {
     fullName: input.fullName ?? input.name ?? null,
     dob,
     birthTime: input.birthTime || input.birth_time || null,
+    gender: input.gender || null,
     placeId: input.placeId ?? input.place_id ?? (place?.id != null ? String(place.id) : null),
     placeName,
     admin1: input.admin1 ?? place?.admin1 ?? null,
@@ -64,6 +65,7 @@ function normalizeBirthProfileInput(input) {
 
 function formatPublicUser(row) {
   if (!row) return null;
+  const tokenBalance = Number(row.token_balance ?? 0);
   return {
     id: row.id,
     name: row.name,
@@ -75,6 +77,11 @@ function formatPublicUser(row) {
     emailVerifiedAt: row.email_verified_at,
     role: row.role,
     status: row.status,
+    language: row.language || 'en',
+    paidQuestionCredits: Number(row.paid_question_credits ?? 0),
+    paidKundliCredits: Number(row.paid_kundli_credits ?? 0),
+    tokenBalance,
+    coinBalance: Number((tokenBalance / 100).toFixed(2)),
     referralCode: row.referral_code,
     referredBy: row.referred_by,
     rememberDevice: row.remember_device,
@@ -101,6 +108,7 @@ function formatBirthProfile(row) {
     dob,
     birthDate: dob,
     birthTime: row.birth_time ? String(row.birth_time).slice(0, 5) : null,
+    gender: row.gender || null,
     placeId: row.place_id,
     placeName: row.place_name,
     admin1: row.admin1,

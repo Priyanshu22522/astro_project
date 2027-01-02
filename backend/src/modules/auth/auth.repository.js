@@ -32,6 +32,8 @@ async function createUser(
     email = null,
     phone = null,
     passwordHash = null,
+    role = 'customer',
+    language = 'en',
     phoneVerifiedAt = null,
     emailVerifiedAt = null,
     referralCode,
@@ -41,17 +43,19 @@ async function createUser(
 ) {
   const { rows } = await db.query(
     `INSERT INTO users (
-       name, email, phone, password_hash,
+       name, email, phone, password_hash, role, language,
        phone_verified_at, email_verified_at,
        referral_code, referred_by, remember_device, last_login_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
      RETURNING *`,
     [
       name,
       email,
       phone,
       passwordHash,
+      role,
+      language,
       phoneVerifiedAt,
       emailVerifiedAt,
       referralCode,
@@ -82,16 +86,17 @@ async function updatePasswordHash(db, userId, passwordHash) {
 async function upsertBirthProfile(db, userId, bp) {
   const { rows } = await db.query(
     `INSERT INTO birth_profiles (
-       user_id, full_name, dob, birth_time,
+       user_id, full_name, dob, birth_time, gender,
        place_id, place_name, admin1, country,
        latitude, longitude, timezone, remember_on_device
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (user_id)
      DO UPDATE SET
        full_name = EXCLUDED.full_name,
        dob = EXCLUDED.dob,
        birth_time = EXCLUDED.birth_time,
+       gender = COALESCE(EXCLUDED.gender, birth_profiles.gender),
        place_id = EXCLUDED.place_id,
        place_name = EXCLUDED.place_name,
        admin1 = EXCLUDED.admin1,
@@ -107,6 +112,7 @@ async function upsertBirthProfile(db, userId, bp) {
       bp.fullName,
       bp.dob,
       bp.birthTime,
+      bp.gender || null,
       bp.placeId,
       bp.placeName,
       bp.admin1,

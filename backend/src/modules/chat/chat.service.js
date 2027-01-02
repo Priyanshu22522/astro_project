@@ -24,6 +24,7 @@ function formatKundli(row) {
     personName: row.person_name,
     dob: typeof row.dob === 'string' ? row.dob.slice(0, 10) : row.dob,
     time: row.birth_time ? String(row.birth_time).slice(0, 5) : null,
+    gender: row.gender || null,
     place: row.place,
     latitude: row.latitude != null ? Number(row.latitude) : null,
     longitude: row.longitude != null ? Number(row.longitude) : null,
@@ -47,6 +48,7 @@ function formatMessage(row) {
     content: row.content,
     clientMessageId: row.client_message_id || undefined,
     provider: row.provider || undefined,
+    paidSource: row.paid_source || undefined,
     createdAt: row.created_at,
   };
 }
@@ -62,20 +64,32 @@ function computeInputHash({ personName, dob, time, place, providerKey }) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-async function computeUsage(db, userId, premiumUntil) {
+async function computeUsage(db, userId, userRow) {
+  const premiumUntil = typeof userRow === 'object' ? userRow?.premium_until : userRow;
+  const paidQuestionCredits = Number(typeof userRow === 'object' ? userRow?.paid_question_credits ?? 0 : 0);
+  const paidKundliCredits = Number(typeof userRow === 'object' ? userRow?.paid_kundli_credits ?? 0 : 0);
+  const tokenBalance = Number(typeof userRow === 'object' ? userRow?.token_balance ?? 0 : 0);
   const premium = isPremiumActive(premiumUntil);
-  const [kundlisUsed, questionsUsed] = await Promise.all([
+  const [kundlisUsed, freeQuestionsUsed, totalQuestionsUsed] = await Promise.all([
     repo.countUserKundlis(db, userId),
     repo.countUserQuestions(db, userId),
+    repo.countTotalUserQuestions(db, userId),
   ]);
 
   return {
     premium,
     premiumUntil: premiumUntil || null,
     kundlisUsed,
-    questionsUsed,
+    questionsUsed: totalQuestionsUsed,
+    freeQuestionsUsed,
+    paidQuestionCredits,
+    paidKundliCredits,
+    tokenBalance,
+    coinBalance: Number((tokenBalance / env.TOKENS_PER_COIN).toFixed(2)),
     kundliLeft: premium ? null : Math.max(0, env.FREE_KUNDLI_LIMIT - kundlisUsed),
-    questionsLeft: premium ? null : Math.max(0, env.FREE_QUESTION_LIMIT - questionsUsed),
+    questionsLeft: premium ? null : Math.max(0, env.FREE_QUESTION_LIMIT - freeQuestionsUsed),
+    extraQuestionPricePaise: env.EXTRA_QUESTION_PRICE_PAISE,
+    extraKundliPricePaise: env.EXTRA_KUNDLI_PRICE_PAISE,
     freeLimits: {
       kundlis: env.FREE_KUNDLI_LIMIT,
       questions: env.FREE_QUESTION_LIMIT,
@@ -87,7 +101,25 @@ async function computeUsage(db, userId, premiumUntil) {
 async function getUsage(userId) {
   const user = await repo.getUserPremiumStatus(pool, userId);
   if (!user) throw notFound('USER_NOT_FOUND', 'User not found.');
-  return computeUsage(pool, userId, user.premium_until);
+  return computeUsage(pool, userId, user);
+}
+
+async function getUsageHistory(userId) {
+  const [questions, kundlis] = await Promise.all([
+    repo.listQuestionUsageHistory(pool, userId, 50),
+    repo.listUserKundlis(pool, userId),
+  ]);
+  return {
+    questions: questions.map((q) => ({
+      id: q.id,
+      kundliId: q.kundli_id,
+      personName: q.person_name,
+      content: q.content,
+      paidSource: q.paid_source,
+      createdAt: q.created_at,
+    })),
+    kundlis: kundlis.map(formatKundli),
+  };
 }
 
 async function listKundlis(userId) {
@@ -118,11 +150,11 @@ async function createOrReuseKundli(userId, input) {
     const premium = isPremiumActive(user.premium_until);
     if (!premium) {
       const used = await repo.countUserKundlis(client, userId);
-      if (used >= env.FREE_KUNDLI_LIMIT) {
+      if (used >= env.FREE_KUNDLI_LIMIT && Number(user.paid_kundli_credits || 0) <= 0) {
         throw new AppError(
           402,
           'KUNDLI_LIMIT_REACHED',
-          `Free limit reached (${env.FREE_KUNDLI_LIMIT} Kundlis). Upgrade to a plan to create more charts.`
+          `Free limit reached (${env.FREE_KUNDLI_LIMIT} Kundli). Purchase an extra Kundli for ₹${(env.EXTRA_KUNDLI_PRICE_PAISE / 100).toFixed(0)} or upgrade to a plan.`
         );
       }
     }
@@ -148,11 +180,14 @@ async function createOrReuseKundli(userId, input) {
     if (!isPremiumActive(user.premium_until)) {
       const used = await repo.countUserKundlis(client, userId);
       if (used >= env.FREE_KUNDLI_LIMIT) {
-        throw new AppError(
-          402,
-          'KUNDLI_LIMIT_REACHED',
-          `Free limit reached (${env.FREE_KUNDLI_LIMIT} Kundlis). Upgrade to a plan to create more charts.`
-        );
+        const decremented = await repo.decrementPaidKundliCredit(client, userId);
+        if (!decremented) {
+          throw new AppError(
+            402,
+            'KUNDLI_LIMIT_REACHED',
+            `Free limit reached (${env.FREE_KUNDLI_LIMIT} Kundli). Purchase an extra Kundli for ₹${(env.EXTRA_KUNDLI_PRICE_PAISE / 100).toFixed(0)} or upgrade to a plan.`
+          );
+        }
       }
     }
 
@@ -161,6 +196,7 @@ async function createOrReuseKundli(userId, input) {
       personName: input.personName,
       dob: input.dob,
       time: input.time,
+      gender: input.gender || null,
       place: input.place,
       latitude: input.latitude,
       longitude: input.longitude,
@@ -211,7 +247,7 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
           kundliId,
           existingMsg.created_at
         );
-        const usage = await computeUsage(client, userId, user.premium_until);
+        const usage = await computeUsage(client, userId, user);
         return {
           duplicate: true,
           kundli,
@@ -222,14 +258,21 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
       }
     }
 
-    if (!isPremiumActive(user.premium_until)) {
+    let paidSource = 'free';
+    if (isPremiumActive(user.premium_until)) {
+      paidSource = 'subscription';
+    } else {
       const used = await repo.countUserQuestions(client, userId);
       if (used >= env.FREE_QUESTION_LIMIT) {
-        throw new AppError(
-          402,
-          'QUESTION_LIMIT_REACHED',
-          `Free limit reached (${env.FREE_QUESTION_LIMIT} questions). Upgrade to continue chatting.`
-        );
+        const decremented = await repo.decrementPaidQuestionCredit(client, userId);
+        if (!decremented) {
+          throw new AppError(
+            402,
+            'QUESTION_LIMIT_REACHED',
+            `Free limit reached (${env.FREE_QUESTION_LIMIT} questions). Pay ₹${(env.EXTRA_QUESTION_PRICE_PAISE / 100).toFixed(0)} for this question or upgrade to a plan.`
+          );
+        }
+        paidSource = 'paid_question';
       }
     }
 
@@ -240,6 +283,7 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
       role: 'user',
       content: message,
       clientMessageId,
+      paidSource,
     });
 
     return {
@@ -247,7 +291,7 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
       kundli,
       history,
       userMessage,
-      premiumUntil: user.premium_until,
+      paidSource,
     };
   });
 
@@ -271,8 +315,13 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
       language,
     });
   } catch (err) {
-    // Refund the question slot by deleting the unanswered user message
-    await repo.deleteMessageById(pool, reserved.userMessage.id).catch(() => {});
+    // Refund the question slot by deleting the unanswered user message & restoring paid credit if used
+    await withTransaction(async (client) => {
+      await repo.deleteMessageById(client, reserved.userMessage.id);
+      if (reserved.paidSource === 'paid_question') {
+        await repo.refundPaidQuestionCredit(client, userId);
+      }
+    }).catch(() => {});
     throw err;
   }
 
@@ -284,9 +333,11 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
     content: aiResult.reply,
     provider: aiResult.provider,
     tokensUsed: aiResult.tokensUsed,
+    paidSource: 'assistant',
   });
 
-  const usage = await computeUsage(pool, userId, reserved.premiumUntil);
+  const freshUser = await repo.getUserPremiumStatus(pool, userId);
+  const usage = await computeUsage(pool, userId, freshUser);
 
   return {
     reply: assistantMessage.content,
@@ -298,6 +349,7 @@ async function sendChatMessage(userId, { kundliId, message, language = 'en', cli
 
 module.exports = {
   getUsage,
+  getUsageHistory,
   listKundlis,
   createOrReuseKundli,
   getChatHistory,

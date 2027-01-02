@@ -20,6 +20,9 @@ const plansRoutes = require('./modules/plans/plans.routes');
 const ordersRoutes = require('./modules/orders/orders.routes');
 const { paymentsRouter, razorpayWebhookHandler } = require('./modules/payments/payments.routes');
 const referralsRoutes = require('./modules/referrals/referrals.routes');
+const { router: tokensRoutes } = require('./modules/wallet/tokens.routes');
+const creditsRoutes = require('./modules/credits/credits.routes');
+const panditRoutes = require('./modules/pandit/pandit.routes');
 const { router: kundliRoutes } = require('./modules/kundli/kundli.routes');
 const chatRoutes = require('./modules/chat/chat.routes');
 
@@ -119,6 +122,9 @@ apiV1.use('/', cartRoutes);
 apiV1.use('/', ordersRoutes);
 apiV1.use('/', paymentsRouter);
 apiV1.use('/', referralsRoutes);
+apiV1.use('/', tokensRoutes);
+apiV1.use('/', creditsRoutes);
+apiV1.use('/', panditRoutes);
 apiV1.use('/', kundliRoutes);
 apiV1.use('/', chatRoutes);
 

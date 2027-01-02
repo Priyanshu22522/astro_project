@@ -45,6 +45,10 @@ async function updateUserProfile(db, userId, fields) {
     sets.push(`remember_device = $${idx++}`);
     values.push(fields.rememberDevice);
   }
+  if (fields.language !== undefined) {
+    sets.push(`language = $${idx++}`);
+    values.push(fields.language);
+  }
 
   const { rows } = await db.query(
     `UPDATE users SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
@@ -61,16 +65,17 @@ async function getBirthProfile(db, userId) {
 async function upsertBirthProfile(db, userId, bp) {
   const { rows } = await db.query(
     `INSERT INTO birth_profiles (
-       user_id, full_name, dob, birth_time,
+       user_id, full_name, dob, birth_time, gender,
        place_id, place_name, admin1, country,
        latitude, longitude, timezone, remember_on_device
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (user_id)
      DO UPDATE SET
        full_name = EXCLUDED.full_name,
        dob = EXCLUDED.dob,
        birth_time = EXCLUDED.birth_time,
+       gender = COALESCE(EXCLUDED.gender, birth_profiles.gender),
        place_id = EXCLUDED.place_id,
        place_name = EXCLUDED.place_name,
        admin1 = EXCLUDED.admin1,
@@ -86,6 +91,7 @@ async function upsertBirthProfile(db, userId, bp) {
       bp.fullName,
       bp.dob,
       bp.birthTime,
+      bp.gender || null,
       bp.placeId,
       bp.placeName,
       bp.admin1,

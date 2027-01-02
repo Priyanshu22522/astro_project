@@ -6,11 +6,21 @@ import ProtectedRoute from './components/shared/ProtectedRoute';
 import { EmptyState, Spinner } from './components/ui/Primitives';
 
 import HomePage from './pages/public/HomePage';
+import AuthChoicePage from './pages/public/AuthChoicePage';
 import LoginPage from './pages/public/LoginPage';
 import RegisterPage from './pages/public/RegisterPage';
+import PanditRegisterPage from './pages/public/PanditRegisterPage';
 import ShopPage from './pages/public/ShopPage';
 import ProductDetailPage from './pages/public/ProductDetailPage';
 import PlansPage from './pages/public/PlansPage';
+
+import PanditLayout from './layouts/PanditLayout';
+import {
+  PanditConsultationsPage,
+  PanditEarningsPage,
+  PanditOverviewPage,
+  PanditProfilePage,
+} from './pages/pandit/PanditDashboardPage';
 
 import DashboardPage from './pages/account/DashboardPage';
 import ProfilePage from './pages/account/ProfilePage';
@@ -33,8 +43,10 @@ export default function App() {
       {/* Public & Account routes share PublicLayout chrome */}
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="auth-choice" element={<AuthChoicePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="pandit/register" element={<PanditRegisterPage />} />
         <Route path="shop" element={<ShopPage />} />
         <Route path="shop/:slug" element={<ProductDetailPage />} />
         <Route path="plans" element={<PlansPage />} />
@@ -43,7 +55,7 @@ export default function App() {
         <Route path="wishlist" element={<WishlistPage />} />
 
         {/* Customer-protected routes */}
-        <Route element={<ProtectedRoute />}>
+        <Route element={<ProtectedRoute roles={['customer', 'admin', 'staff']} />}>
           <Route path="account" element={<AccountLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="profile" element={<ProfilePage />} />
@@ -54,6 +66,16 @@ export default function App() {
             <Route path="bookings" element={<BookingsPage />} />
             <Route path="subscriptions" element={<BookingsPage />} />
             <Route path="referrals" element={<ReferralsPage />} />
+          </Route>
+        </Route>
+
+        {/* Pandit-protected routes */}
+        <Route element={<ProtectedRoute roles={['pandit']} />}>
+          <Route path="pandit" element={<PanditLayout />}>
+            <Route index element={<PanditOverviewPage />} />
+            <Route path="consultations" element={<PanditConsultationsPage />} />
+            <Route path="earnings" element={<PanditEarningsPage />} />
+            <Route path="profile" element={<PanditProfilePage />} />
           </Route>
         </Route>
 

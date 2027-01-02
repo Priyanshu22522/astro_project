@@ -9,6 +9,14 @@ async function getUsage(req, res, next) {
   }
 }
 
+async function getUsageHistory(req, res, next) {
+  try {
+    return sendSuccess(res, await chatService.getUsageHistory(req.user.id));
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function listKundlis(req, res, next) {
   try {
     return sendSuccess(res, await chatService.listKundlis(req.user.id));
@@ -46,6 +54,7 @@ async function sendMessage(req, res, next) {
 
 module.exports = {
   getUsage,
+  getUsageHistory,
   listKundlis,
   createKundli,
   getChatHistory,

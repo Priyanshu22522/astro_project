@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useQueryClient } from '@tanstack/react-query';
 import * as authApi from '../api/auth';
 import * as usersApi from '../api/users';
+import { useLanguage } from './LanguageContext';
 import {
   clearStoredTokens,
   getRefreshToken,
@@ -23,6 +24,7 @@ export function useAuth() {
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
+  const { setLanguage } = useLanguage();
   const [user, setUser] = useState(null);
   const [birthProfile, setBirthProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -72,12 +74,15 @@ export function AuthProvider({ children }) {
     }
     if (result?.user) {
       setUser(result.user);
+      if (result.user.language) {
+        setLanguage(result.user.language, { syncBackend: false });
+      }
     }
     if ('birthProfile' in (result || {})) {
       setBirthProfile(result.birthProfile || null);
     }
     return result;
-  }, []);
+  }, [setLanguage]);
 
   const refreshMe = useCallback(async () => {
     const meData = await usersApi.getMe();

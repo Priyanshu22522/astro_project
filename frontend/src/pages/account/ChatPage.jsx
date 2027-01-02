@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as chatApi from '../../api/chat';
+import * as walletApi from '../../api/wallet';
+import { loadRazorpayScript } from '../../api/shop';
 import { searchBirthPlaces } from '../../api/places';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -40,6 +42,7 @@ export default function ChatPage() {
   const [messageInput, setMessageInput] = useState('');
   const [pendingClientMsgId, setPendingClientMsgId] = useState(null);
   const [sending, setSending] = useState(false);
+  const [buyingCredit, setBuyingCredit] = useState(false);
   const [chatError, setChatError] = useState('');
   const [limitBanner, setLimitBanner] = useState(null);
   const messagesEndRef = useRef(null);
@@ -268,6 +271,68 @@ export default function ChatPage() {
     }
   };
 
+  const handleBuyCredit = async (kind) => {
+    if (buyingCredit) return;
+    setBuyingCredit(true);
+    try {
+      const orderRes = await walletApi.createCreditOrder(kind, 1);
+      const payment = orderRes?.payment;
+      if (!payment?.provider_order_id || !payment?.keyId) {
+        throw new Error('Payment gateway is not configured on the server.');
+      }
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay checkout.');
+      }
+      const rzp = new window.Razorpay({
+        key: payment.keyId,
+        amount: payment.amount_paise,
+        currency: 'INR',
+        name: 'Nakshatra Aura',
+        description: kind === 'question' ? '1 Extra AI Question (₹20)' : '1 Extra Kundli (₹49)',
+        order_id: payment.provider_order_id,
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        theme: { color: '#d3ac69' },
+        modal: { ondismiss: () => setBuyingCredit(false) },
+        handler: async (resp) => {
+          try {
+            await walletApi.verifyCreditOrder({
+              razorpay_order_id: resp.razorpay_order_id,
+              razorpay_payment_id: resp.razorpay_payment_id,
+              razorpay_signature: resp.razorpay_signature,
+            });
+            setLimitBanner(null);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['chat', 'usage'] }),
+              queryClient.invalidateQueries({ queryKey: ['wallet', 'tokens'] }),
+            ]);
+            toast.success(
+              kind === 'question'
+                ? 'Payment successful! You can now ask your question.'
+                : 'Payment successful! You can now generate an extra Kundli.'
+            );
+          } catch (vErr) {
+            toast.error(vErr.message || 'Payment verification failed.');
+          } finally {
+            setBuyingCredit(false);
+          }
+        },
+      });
+      rzp.on('payment.failed', (resp) => {
+        setBuyingCredit(false);
+        toast.error(resp?.error?.description || 'Payment failed.');
+      });
+      rzp.open();
+    } catch (err) {
+      toast.error(err.message || 'Could not start payment.');
+      setBuyingCredit(false);
+    }
+  };
+
   if (kundlisQuery.isLoading || usageQuery.isLoading) {
     return <Spinner label="Loading your consultation studio…" />;
   }
@@ -293,11 +358,13 @@ export default function ChatPage() {
             </StatusBadge>
           ) : (
             <>
-              <StatusBadge tone={usage?.kundliLeft === 0 ? 'error' : 'neutral'}>
+              <StatusBadge tone={usage?.kundliLeft === 0 && !usage?.paidKundliCredits ? 'error' : 'neutral'}>
                 {usage?.kundliLeft ?? 0} {usage?.kundliLeft === 1 ? 'Kundli' : 'Kundlis'} left
+                {usage?.paidKundliCredits > 0 ? ` (+${usage.paidKundliCredits} paid)` : ''}
               </StatusBadge>
-              <StatusBadge tone={usage?.questionsLeft === 0 ? 'error' : 'gold'}>
+              <StatusBadge tone={usage?.questionsLeft === 0 && !usage?.paidQuestionCredits ? 'error' : 'gold'}>
                 {usage?.questionsLeft ?? 0} {usage?.questionsLeft === 1 ? 'question' : 'questions'} left
+                {usage?.paidQuestionCredits > 0 ? ` (+${usage.paidQuestionCredits} paid)` : ''}
               </StatusBadge>
             </>
           )}
@@ -320,9 +387,20 @@ export default function ChatPage() {
             </p>
             <p className="text-sm text-[#f0ece4]">{limitBanner.message}</p>
           </div>
-          <Link to="/plans" className="btn-gold px-5 py-2.5 shrink-0 inline-flex items-center gap-2">
-            Explore plans <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={buyingCredit}
+              onClick={() => handleBuyCredit(limitBanner.type === 'kundli' ? 'kundli' : 'question')}
+              className="btn-gold px-4 py-2.5 text-xs inline-flex items-center gap-2 cursor-pointer"
+            >
+              {buyingCredit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {limitBanner.type === 'kundli' ? t('chat.payPerKundli') : t('chat.payPerQuestion')}
+            </button>
+            <Link to="/plans" className="btn-outline-gold px-4 py-2.5 text-xs inline-flex items-center gap-1.5">
+              {t('chat.upgradePlans')} <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       )}
 

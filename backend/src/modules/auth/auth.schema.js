@@ -53,6 +53,7 @@ const birthProfileSchema = z
     birthDate: dateSchema.optional(),
     birthTime: timeSchema,
     birth_time: timeSchema,
+    gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
     placeId: z.string().trim().max(120).optional(),
     placeName: z.string().trim().min(1).max(200).optional(),
     admin1: z.string().trim().max(120).nullable().optional(),

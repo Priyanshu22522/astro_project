@@ -76,10 +76,22 @@ export default function LoginPage() {
   const onPasswordLogin = async (values) => {
     setServerError('');
     try {
-      await login({ identifier: values.identifier, password: values.password });
+      const result = await login({ identifier: values.identifier, password: values.password });
+      const role = result?.user?.role;
+      if (role === 'pandit') {
+        toast.success('Welcome back, Pandit ji.');
+        navigate('/pandit', { replace: true });
+        return;
+      }
+      if (role === 'admin' || role === 'staff') {
+        toast.success('Welcome back.');
+        navigate('/admin', { replace: true });
+        return;
+      }
+      const hadPending = Boolean(pendingBirth);
       await persistPendingBirthIfAny();
       toast.success('Welcome back.');
-      navigate(redirectTo, { replace: true });
+      navigate(hadPending ? '/account/kundli' : redirectTo, { replace: true });
     } catch (err) {
       setServerError(err.message || 'Invalid credentials.');
     }
@@ -109,15 +121,22 @@ export default function LoginPage() {
     setServerError('');
     setOtpLoading(true);
     try {
-      await verifyOtpLogin({
+      const result = await verifyOtpLogin({
         destination: otpDestination,
         code: values.code,
         purpose: 'login',
         ...(pendingBirth ? { birthProfile: pendingBirth, name: pendingBirth.name } : {}),
       });
+      const role = result?.user?.role;
+      if (role === 'pandit') {
+        toast.success('Signed in successfully.');
+        navigate('/pandit', { replace: true });
+        return;
+      }
+      const hadPending = Boolean(pendingBirth);
       if (pendingBirth) clearPendingBirthProfile();
       toast.success('Signed in successfully.');
-      navigate(redirectTo, { replace: true });
+      navigate(hadPending ? '/account/kundli' : redirectTo, { replace: true });
     } catch (err) {
       setServerError(err.message || 'Invalid OTP code.');
     } finally {

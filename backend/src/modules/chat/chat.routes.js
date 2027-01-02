@@ -7,6 +7,7 @@ const controller = require('./chat.controller');
 const router = express.Router();
 
 router.get('/usage', requireAuth, controller.getUsage);
+router.get('/usage/history', requireAuth, controller.getUsageHistory);
 
 router.get('/kundli', requireAuth, controller.listKundlis);
 router.post('/kundli', requireAuth, validate({ body: schema.createKundliSchema }), controller.createKundli);

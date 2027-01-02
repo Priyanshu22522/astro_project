@@ -60,4 +60,18 @@ async function optionalAuth(req, res, next) {
   return requireAuth(req, res, next);
 }
 
-module.exports = { requireAuth, optionalAuth, extractBearerToken };
+function requireRole(...allowedRoles) {
+  return (req, _res, next) => {
+    if (!req.user) {
+      return next(unauthorized('AUTH_REQUIRED', 'Authentication required'));
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return next(
+        forbidden('FORBIDDEN', 'You do not have permission to access this resource.')
+      );
+    }
+    return next();
+  };
+}
+
+module.exports = { requireAuth, optionalAuth, requireRole, extractBearerToken };

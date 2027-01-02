@@ -98,7 +98,7 @@ export default function PublicLayout() {
                   </Link>
                 )}
                 <Link
-                  to="/account"
+                  to={user?.role === 'pandit' ? '/pandit' : user?.role === 'admin' || user?.role === 'staff' ? '/admin' : '/account'}
                   className="px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-[#f0ece4] hover:text-[#efd18e] inline-flex items-center gap-1.5"
                 >
                   <User className="h-4 w-4 text-[#d3ac69]" />

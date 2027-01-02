@@ -48,6 +48,7 @@ async function updateMe(userId, input) {
       name: input.name,
       email: nextEmail,
       phone: nextPhone,
+      language: input.language,
       rememberDevice: input.rememberDevice,
       resetEmailVerified:
         nextEmail !== undefined &&

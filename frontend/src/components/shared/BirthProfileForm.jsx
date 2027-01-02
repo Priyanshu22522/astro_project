@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Loader2, MapPin, Shield, Sparkles } from 'lucide-react';
 import { searchBirthPlaces } from '../../api/places';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function BirthProfileForm({
   initialValues = null,
@@ -12,9 +13,11 @@ export default function BirthProfileForm({
   heading = null,
   note = 'Your birth details are kept private and secure.',
 }) {
+  const { t } = useLanguage();
   const [name, setName] = useState(initialValues?.fullName || initialValues?.name || '');
   const [birthDate, setBirthDate] = useState(initialValues?.dob || initialValues?.birthDate || '');
   const [birthTime, setBirthTime] = useState(initialValues?.birthTime || '');
+  const [gender, setGender] = useState(initialValues?.gender || '');
   const [unknownTime, setUnknownTime] = useState(
     initialValues ? initialValues.birthTime === null : false
   );
@@ -143,6 +146,7 @@ export default function BirthProfileForm({
       birthDate,
       dob: birthDate,
       birthTime: unknownTime ? null : birthTime,
+      gender: gender || null,
       placeName: selectedPlace.displayName || placeQuery.trim(),
       placeId: String(selectedPlace.id),
       admin1: selectedPlace.admin1 || null,
@@ -184,13 +188,13 @@ export default function BirthProfileForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
           <label htmlFor="bp-name" className="block text-[11px] uppercase tracking-[0.12em] text-[#b0b2b9] mb-1.5">
-            Full name
+            {t('bp.fullName')}
           </label>
           <input
             id="bp-name"
             type="text"
             className="input-celestial"
-            placeholder="Your full name"
+            placeholder={t('bp.fullNamePlaceholder')}
             autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -200,7 +204,7 @@ export default function BirthProfileForm({
 
         <div>
           <label htmlFor="bp-dob" className="block text-[11px] uppercase tracking-[0.12em] text-[#b0b2b9] mb-1.5">
-            Date of birth
+            {t('bp.dob')}
           </label>
           <input
             id="bp-dob"
@@ -215,7 +219,7 @@ export default function BirthProfileForm({
 
         <div>
           <label htmlFor="bp-time" className="block text-[11px] uppercase tracking-[0.12em] text-[#b0b2b9] mb-1.5">
-            Time of birth
+            {t('bp.time')}
           </label>
           <input
             id="bp-time"
@@ -230,14 +234,14 @@ export default function BirthProfileForm({
 
         <div className="relative">
           <label htmlFor="bp-place" className="block text-[11px] uppercase tracking-[0.12em] text-[#b0b2b9] mb-1.5">
-            Place of birth
+            {t('bp.place')}
           </label>
           <input
             ref={placeInputRef}
             id="bp-place"
             type="text"
             className="input-celestial"
-            placeholder="Search birth city"
+            placeholder={t('bp.placePlaceholder')}
             autoComplete="off"
             value={placeQuery}
             onChange={(e) => handlePlaceChange(e.target.value)}
@@ -284,18 +288,35 @@ export default function BirthProfileForm({
         </div>
       </div>
 
-      <label className="flex items-start gap-2.5 text-xs text-[#b0b2b9] cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={unknownTime}
-          onChange={(e) => setUnknownTime(e.target.checked)}
-          className="mt-0.5 accent-[#d3ac69]"
-        />
-        <span>
-          I don’t know my exact birth time{' '}
-          <span className="text-[#88837a]">(ascendant & house timings may be less accurate)</span>
-        </span>
-      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-center">
+        <div>
+          <label htmlFor="bp-gender" className="block text-[11px] uppercase tracking-[0.12em] text-[#b0b2b9] mb-1.5">
+            {t('bp.gender')}
+          </label>
+          <select
+            id="bp-gender"
+            className="input-celestial"
+            value={gender}
+            onChange={(e) => setGender(e.target.value)}
+          >
+            <option value="">{t('bp.genderSelect')}</option>
+            <option value="male">{t('bp.genderMale')}</option>
+            <option value="female">{t('bp.genderFemale')}</option>
+            <option value="other">{t('bp.genderOther')}</option>
+            <option value="prefer_not_to_say">{t('bp.genderPreferNot')}</option>
+          </select>
+        </div>
+
+        <label className="flex items-start gap-2.5 text-xs text-[#b0b2b9] cursor-pointer select-none sm:pt-5">
+          <input
+            type="checkbox"
+            checked={unknownTime}
+            onChange={(e) => setUnknownTime(e.target.checked)}
+            className="mt-0.5 accent-[#d3ac69]"
+          />
+          <span>{t('bp.unknownTime')}</span>
+        </label>
+      </div>
 
       {selectedPlace && (
         <p className="inline-flex items-center gap-1.5 text-xs text-[#9fc59b]">

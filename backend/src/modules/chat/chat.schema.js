@@ -24,6 +24,7 @@ const createKundliSchema = z
     longitude: z.coerce.number().min(-180).max(180).nullable().optional(),
     timezone: z.string().trim().max(80).nullable().optional(),
     timeZone: z.string().trim().max(80).nullable().optional(),
+    gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.personName && !data.name) {
@@ -41,6 +42,7 @@ const createKundliSchema = z
     dob: data.dob || data.birthDate,
     time: data.time !== undefined ? (data.time ? data.time.slice(0, 5) : null) : data.birthTime ? data.birthTime.slice(0, 5) : null,
     place: (data.place || data.placeName).trim(),
+    gender: data.gender || null,
     latitude: data.latitude ?? null,
     longitude: data.longitude ?? null,
     timezone: data.timezone || data.timeZone || null,

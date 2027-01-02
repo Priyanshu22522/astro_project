@@ -51,8 +51,11 @@ const envSchema = z.object({
   ASTRO_PROVIDER: z.string().default('vedastro'),
   ASTRO_API_URL: z.string().optional(),
   ASTRO_API_KEY: z.string().optional(),
-  FREE_KUNDLI_LIMIT: z.coerce.number().int().min(0).default(2),
-  FREE_QUESTION_LIMIT: z.coerce.number().int().min(0).default(5),
+  FREE_KUNDLI_LIMIT: z.coerce.number().int().min(0).default(1),
+  FREE_QUESTION_LIMIT: z.coerce.number().int().min(0).default(2),
+  EXTRA_QUESTION_PRICE_PAISE: z.coerce.number().int().min(100).default(2000),
+  EXTRA_KUNDLI_PRICE_PAISE: z.coerce.number().int().min(100).default(4900),
+  TOKENS_PER_COIN: z.coerce.number().int().min(1).default(100),
   // Phase 4-9: Payments, Geocoding, Notifications & Storage (all optional)
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),

@@ -19,7 +19,9 @@ export default function ProtectedRoute({ roles = null }) {
   }
 
   if (roles && !roles.includes(user.role)) {
-    return <Navigate to="/account" replace />;
+    const fallback =
+      user.role === 'pandit' ? '/pandit' : user.role === 'admin' || user.role === 'staff' ? '/admin' : '/account';
+    return <Navigate to={fallback} replace />;
   }
 
   return <Outlet />;
