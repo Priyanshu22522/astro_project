@@ -257,6 +257,8 @@ body {
   --panel: #ffffff;
   --ivory: #1f1a12;
   --muted: #5d5342;
+  --line: #d8c39266;
+  --line-soft: #d8c3923d;
   background: #fdfaf2;
   color: #1f1a12;
 }
@@ -264,4 +266,77 @@ body {
 :root[data-theme="light"] body {
   background: #fdfaf2;
   color: #1f1a12;
+}
+
+:root[data-theme="light"] .hero-surface {
+  background:
+    radial-gradient(at 79% 49%, #f3d78052, transparent 38%),
+    radial-gradient(at 13% 48%, #f8ebc870, transparent 48%),
+    linear-gradient(125deg, #fffdf6 0%, #fff7e0 55%, #f9eed0 100%);
+  border-bottom-color: #e5d5b0;
+}
+
+:root[data-theme="light"] .consult-banner-surface {
+  background:
+    radial-gradient(circle at 50% 45%, #f3d78038, transparent 58%),
+    linear-gradient(180deg, #fffaf0 0%, #f6ecd2 100%);
+}
+
+:root[data-theme="light"] .input-celestial {
+  background: #ffffff;
+  border-color: #dfd0ae;
+  color: #1f1a12;
+}
+
+:root[data-theme="light"] .input-celestial::placeholder {
+  color: #93856b;
+}
+
+:root[data-theme="light"] .btn-outline-gold {
+  border-color: #c79a3b;
+  color: #7c560d;
+}
+
+:root[data-theme="light"] .btn-outline-gold:hover:not(:disabled) {
+  background: #e0b22c;
+  border-color: #e0b22c;
+  color: #1a1409;
+}
+
+:root[data-theme="light"] [class*="bg-[#111318]"],
+:root[data-theme="light"] [class*="bg-[#13151b]"],
+:root[data-theme="light"] [class*="bg-[#14161c]"] {
+  background-color: #fdfaf2;
+}
+
+:root[data-theme="light"] [class*="bg-[#15171d]"],
+:root[data-theme="light"] [class*="bg-[#151821]"],
+:root[data-theme="light"] [class*="bg-[#16181f]"],
+:root[data-theme="light"] [class*="bg-[#181b22]"],
+:root[data-theme="light"] [class*="bg-[#191c24]"],
+:root[data-theme="light"] [class*="bg-[#171a24]"] {
+  background-color: #ffffff;
+}
+
+:root[data-theme="light"] [class*="text-[#f0ece4]"],
+:root[data-theme="light"] [class*="text-[#e0dcd2]"] {
+  color: #1f1a12;
+}
+
+:root[data-theme="light"] [class*="text-[#b0b2b9]"],
+:root[data-theme="light"] [class*="text-[#b1aca3]"],
+:root[data-theme="light"] [class*="text-[#d7d1c7]"] {
+  color: #5b4f3b;
+}
+
+:root[data-theme="light"] [class*="text-[#88837a]"] {
+  color: #7d6f57;
+}
+
+:root[data-theme="light"] [class*="text-[#efd18e]"] {
+  color: #9b6c10;
+}
+
+:root[data-theme="light"] [class*="border-[#dbbc82"] {
+  border-color: #e7d7b4;
 }

@@ -155,6 +155,7 @@ api.interceptors.response.use(
 
     const isAuthEndpoint =
       url.includes('/auth/login') ||
+      url.includes('/auth/admin/login') ||
       url.includes('/auth/register') ||
       url.includes('/auth/otp/') ||
       url.includes('/auth/refresh');

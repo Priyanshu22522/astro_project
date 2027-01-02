@@ -16,7 +16,7 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: CORS_ORIGINS
-        value: https://astro-y6r4.netlify.app,https://nakshatra-aura.netlify.app,http://localhost:3000,http://localhost:5173
+        value: https://astro-y6r4.netlify.app,https://nakshatra-aura.netlify.app
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED

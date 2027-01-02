@@ -481,11 +481,13 @@ router.patch(
   }
 );
 
-// 5. Pandit Consultation Management
+// 5. Pandit Consultation Management (privacy-minimized: no customer email/phone exposed)
 router.get('/pandit/consultations', requireAuth, requireRole('pandit'), async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT c.*, u.name AS customer_name, u.email AS customer_email,
+      `SELECT c.id, c.kundli_id, c.topic, c.notes, c.preferred_date, c.fee_paise,
+              c.status, c.payment_status, c.pandit_notes, c.rating, c.review, c.created_at,
+              u.name AS customer_name,
               k.person_name AS kundli_name, k.dob, k.birth_time, k.place, k.rashi, k.nakshatra
        FROM consultations c
        JOIN users u ON u.id = c.user_id
